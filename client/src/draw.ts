@@ -38,6 +38,18 @@ export interface DrawEnv {
 
 export function createRenderer(): { draw: (env: DrawEnv) => void } {
   var ctx, H, time, player, state, transformFx, form, FORMS, rand, clamp;
+  // Small reusable raster sprites avoid rebuilding gradients on every frame.
+  var platformSprites = new Map(), shotSprites = new Map();
+  function sprite(w, h, ox, oy, paint){
+    var canvas = document.createElement("canvas");
+    canvas.width = w * 2; canvas.height = h * 2;
+    var old = ctx;
+    ctx = canvas.getContext("2d");
+    ctx.setTransform(2, 0, 0, 2, ox * 2, oy * 2);
+    paint();
+    ctx = old;
+    return canvas;
+  }
 
   function roundRect(x, y, w, h, r){
     ctx.beginPath();
@@ -58,25 +70,26 @@ export function createRenderer(): { draw: (env: DrawEnv) => void } {
     } else {
       ctx.translate(p.x, p.y);
     }
-    var top, bottom, edge;
-    if (p.type === "moving") { top = "#7db9ec"; bottom = "#3d7fc4"; edge = "#2c639e"; }
-    else if (p.type === "breaking") { top = "#d09a68"; bottom = "#9a6438"; edge = "#7a4e2a"; }
-    else { top = "#8fd79a"; bottom = "#4da35e"; edge = "#38794a"; }
-
-    // soft shadow
-    ctx.fillStyle = "rgba(0,0,0,.28)";
-    roundRect(2, 5, p.w, p.h, 7); ctx.fill();
-    // body
-    var g = ctx.createLinearGradient(0, 0, 0, p.h);
-    g.addColorStop(0, top); g.addColorStop(1, bottom);
-    ctx.fillStyle = g;
-    roundRect(0, 0, p.w, p.h, 7); ctx.fill();
-    ctx.strokeStyle = edge; ctx.lineWidth = 1.4;
-    roundRect(0.7, 0.7, p.w - 1.4, p.h - 1.4, 6.5); ctx.stroke();
-    // highlight
-    ctx.fillStyle = "rgba(255,255,255,.35)";
-    roundRect(5, 2.2, p.w - 10, 3.4, 2); ctx.fill();
-
+    var platformType = p.type === "moving" ? "moving" : p.type === "breaking" ? "breaking" : "normal";
+    var tile = platformSprites.get(platformType);
+    if (!tile) {
+      tile = sprite(86, 25, 3, 2, function(){
+        var top = platformType === "moving" ? "#7db9ec" : platformType === "breaking" ? "#d09a68" : "#8fd79a";
+        var bottom = platformType === "moving" ? "#3d7fc4" : platformType === "breaking" ? "#9a6438" : "#4da35e";
+        var edge = platformType === "moving" ? "#2c639e" : platformType === "breaking" ? "#7a4e2a" : "#38794a";
+        ctx.fillStyle = "rgba(0,0,0,.28)";
+        roundRect(2, 5, 80, 14, 7); ctx.fill();
+        var g = ctx.createLinearGradient(0, 0, 0, 14);
+        g.addColorStop(0, top); g.addColorStop(1, bottom);
+        ctx.fillStyle = g; roundRect(0, 0, 80, 14, 7); ctx.fill();
+        ctx.strokeStyle = edge; ctx.lineWidth = 1.4;
+        roundRect(.7, .7, 78.6, 12.6, 6.5); ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,.35)";
+        roundRect(5, 2.2, 70, 3.4, 2); ctx.fill();
+      });
+      platformSprites.set(platformType, tile);
+    }
+    ctx.drawImage(tile, -3 * p.w / 80, -2, 86 * p.w / 80, 25);
     if (p.type === "breaking") {
       ctx.strokeStyle = "rgba(70,42,18,.65)"; ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -657,33 +670,26 @@ export function createRenderer(): { draw: (env: DrawEnv) => void } {
   /* Glowing ki orb with a trailing tail, in the aura colour of
      the form it was fired in (Blue Kaioken: blue orb, red tail). */
   function drawShot(s){
-    var f = FORMS[s.form];
-    var pulse = 1 + Math.sin(time * 0.9 + s.phase) * 0.13;
-    var R = s.r * pulse;
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    // tail streak below the orb
-    ctx.fillStyle = "rgba(" + (f.aura2Rgb || f.rgb) + ",.35)";
-    ctx.beginPath();
-    ctx.ellipse(0, R * 1.25, R * 0.52, R * 1.55, 0, 0, 6.283);
-    ctx.fill();
-    // outer glow
-    var glow = ctx.createRadialGradient(0, 0, 2, 0, 0, R * 3.1);
-    glow.addColorStop(0, "rgba(" + f.rgb + ",.55)");
-    glow.addColorStop(1, "rgba(" + f.rgb + ",0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(0, 0, R * 3.1, 0, 6.283); ctx.fill();
-    // orb body: white-hot centre fading into the form colour
-    var g = ctx.createRadialGradient(-R * 0.3, -R * 0.35, 1, 0, 0, R);
-    g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.45, "rgba(" + (f.auraLightRgb || f.rgb) + ",1)");
-    g.addColorStop(1, f.color);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fill();
-    // white-hot core
-    ctx.fillStyle = "rgba(255,255,255,.95)";
-    ctx.beginPath(); ctx.arc(0, 0, R * 0.38, 0, 6.283); ctx.fill();
-    ctx.restore();
+    var f = FORMS[s.form], orb = shotSprites.get(s.form);
+    if (!orb) {
+      orb = sprite(68, 72, 34, 34, function(){
+        ctx.fillStyle = "rgba(" + (f.aura2Rgb || f.rgb) + ",.35)";
+        ctx.beginPath(); ctx.ellipse(0, 12.5, 5.2, 15.5, 0, 0, 6.283); ctx.fill();
+        var glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 31);
+        glow.addColorStop(0, "rgba(" + f.rgb + ",.55)");
+        glow.addColorStop(1, "rgba(" + f.rgb + ",0)");
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 31, 0, 6.283); ctx.fill();
+        var g = ctx.createRadialGradient(-3, -3.5, 1, 0, 0, 10);
+        g.addColorStop(0, "#ffffff"); g.addColorStop(.45, "rgba(" + (f.auraLightRgb || f.rgb) + ",1)");
+        g.addColorStop(1, f.color);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 6.283); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.95)";
+        ctx.beginPath(); ctx.arc(0, 0, 3.8, 0, 6.283); ctx.fill();
+      });
+      shotSprites.set(s.form, orb);
+    }
+    var scale = s.r * (1 + Math.sin(time * .9 + s.phase) * .13) / 10;
+    ctx.drawImage(orb, s.x - 34 * scale, s.y - 34 * scale, 68 * scale, 72 * scale);
   }
 
   function draw(env: DrawEnv){
@@ -697,7 +703,7 @@ export function createRenderer(): { draw: (env: DrawEnv) => void } {
     if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
     env.drawBackground();
     var i;
-    for (i = 0; i < platforms.length; i++) drawPlatform(platforms[i]);
+    for (i = 0; i < platforms.length; i++) if (platforms[i].y > -60 && platforms[i].y < H + 60) drawPlatform(platforms[i]);
     for (i = 0; i < stars.length; i++) if (!stars[i].taken) drawCollectible(stars[i]);
     for (i = 0; i < items.length; i++) if (!items[i].taken) drawItem(items[i]);
     for (i = 0; i < enemies.length; i++) drawEnemy(enemies[i]);
