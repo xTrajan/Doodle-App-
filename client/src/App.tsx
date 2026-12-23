@@ -132,7 +132,7 @@ export function App() {
           <div className="highscores" id="startHighscores"></div>
           <p className="sync-note" role="status"></p>
 
-          <p className="controls-note">Steuerung: Finger oder Maus ziehen, oder <kbd>&larr;</kbd> <kbd>&rarr;</kbd> bzw. <kbd>A</kbd> <kbd>D</kbd><br />Schie&szlig;en: Ki-Knopf, zweiter Finger, Klick oder <kbd>Leertaste</kbd> &ndash; gedr&uuml;ckt halten f&uuml;r Dauerfeuer</p>
+          <p className="controls-note">Steuerung: Finger ziehen, linke Maustaste ziehen oder <kbd>&larr;</kbd> <kbd>&rarr;</kbd> bzw. <kbd>A</kbd> <kbd>D</kbd><br />Schie&szlig;en: Ki-Knopf, zweiter Finger, Klick oder <kbd>Leertaste</kbd> &ndash; gedr&uuml;ckt halten f&uuml;r Dauerfeuer</p>
         </div>
 
     
