@@ -100,20 +100,22 @@
   .hud{
     position:absolute;top:0;left:0;right:0;z-index:5;
     display:flex;align-items:flex-start;justify-content:space-between;
-    padding:calc(14px + 0px) 16px 0;
+    padding:calc(10px + 0px) 12px 0;
     pointer-events:none;
   }
+  /* Kompakte Anzeige oben links: schmal und niedrig, damit die
+     Spielfläche frei bleibt; alle Angaben bleiben lesbar. */
   .score-box{
     background:var(--panel);
     border:1px solid var(--line);
-    border-radius:16px;
-    padding:8px 14px 9px;
+    border-radius:13px;
+    padding:6px 10px 7px;
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-    min-width:118px;
+    min-width:0;
   }
-  .score-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
-  .score-value{font-size:28px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums;color:#fff}
-  .score-sub{font-size:12.5px;color:var(--gold-2);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .score-label{font-size:9.5px;line-height:1.15;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .score-value{font-size:21px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums;color:#fff}
+  .score-sub{font-size:11px;line-height:1.25;color:var(--gold-2);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
   .hud-buttons{display:flex;gap:8px;pointer-events:auto}
   .icon-btn{
     width:44px;height:44px;min-height:44px;border-radius:14px;
@@ -171,6 +173,32 @@
     text-shadow:0 2px 12px rgba(0,0,0,.75), 0 0 16px rgba(var(--form-rgb),.55);
   }
   @media (prefers-reduced-motion:reduce){.ssj-banner{transition:opacity .2s ease}}
+
+  /* ---------- Boss-Banner ----------
+     Grosses Warn-Banner beim Erscheinen eines Bosses (alle
+     500 Punkte) und in Gold beim Sieg. --boss / --boss-rgb
+     setzt das Spiel auf die Farbe des jeweiligen Bosses. */
+  .game{--boss:#c86bff;--boss-rgb:200,107,255}
+  .boss-banner{
+    position:absolute;top:27%;left:50%;z-index:8;
+    transform:translate(-50%,-50%) scale(.5) rotate(2deg);
+    text-align:center;pointer-events:none;opacity:0;
+    transition:opacity .22s ease, transform .36s cubic-bezier(.2,1.7,.4,1);
+    width:100%;padding:0 16px;
+  }
+  .boss-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-1.5deg)}
+  .boss-title{
+    font-size:clamp(44px,13vw,64px);font-weight:900;font-style:italic;letter-spacing:.02em;line-height:1;
+    background:linear-gradient(180deg,#ffffff 5%,var(--boss) 50%,color-mix(in srgb,var(--boss) 50%,#000000) 96%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 22px rgba(var(--boss-rgb),.85)) drop-shadow(0 3px 0 rgba(0,0,0,.6));
+  }
+  .boss-sub{
+    margin-top:9px;font-size:16px;font-weight:800;
+    color:color-mix(in srgb,var(--boss) 40%,#ffffff);
+    text-shadow:0 2px 12px rgba(0,0,0,.8), 0 0 16px rgba(var(--boss-rgb),.6);
+  }
+  @media (prefers-reduced-motion:reduce){.boss-banner{transition:opacity .2s ease}}
 
   .hint{
     position:absolute;left:0;right:0;bottom:calc(18px + 0px);z-index:4;
@@ -449,7 +477,7 @@
      beim Zonenwechsel. --zone setzt das Spiel je Zone. */
   .game{--zone:#ffb37a}
   .score-zone{
-    margin-top:3px;font-size:12px;font-weight:800;letter-spacing:.02em;
+    margin-top:1px;font-size:11px;line-height:1.25;font-weight:800;letter-spacing:.02em;
     color:var(--zone);white-space:nowrap;
     text-shadow:0 1px 8px rgba(0,0,0,.55);
   }
@@ -471,3 +499,22 @@
     text-shadow:0 2px 12px rgba(0,0,0,.8);
   }
   @media (prefers-reduced-motion:reduce){.zone-banner{transition:opacity .2s ease}}
+
+  /* ---------- Verwandlungs-Fortschritt im HUD ----------
+     „Nächste Form: …“ mit Balken bis zur nächsten Stufe
+     (alle 200 Punkte). Die Balkenfarbe setzt das Spiel auf
+     die Aura-Farbe der nächsten Form. */
+  .form-progress{
+    display:grid;gap:3px;margin-top:4px;width:114px;max-width:100%;
+    font-size:10.5px;font-weight:700;line-height:1.2;color:var(--muted);
+  }
+  .form-progress progress{
+    display:block;width:100%;height:4px;
+    appearance:none;-webkit-appearance:none;
+    border:none;border-radius:999px;overflow:hidden;
+    background:rgba(148,184,235,.22);
+    accent-color:#ff5040;
+  }
+  .form-progress progress::-webkit-progress-bar{background:rgba(148,184,235,.22);border-radius:999px}
+  .form-progress progress::-webkit-progress-value{background:var(--next-form,#ff5040);border-radius:999px}
+  .form-progress progress::-moz-progress-bar{background:var(--next-form,#ff5040);border-radius:999px}
