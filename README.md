@@ -59,7 +59,7 @@ Die Tabellen liegen zentral in der Datenbank der App (Server), nicht auf dem Han
 
 ## Technik
 
-- **Client** (`client/`): React + TypeScript. Spiel-Logik und Canvas-Rendering in `client/src/game.ts`, Oberfläche in `client/src/App.tsx`, Styles in `client/src/theme.css`, typisierter RPC-Client in `client/src/api.ts`.
+- **Client** (`client/`): React + TypeScript. Spiel-Logik in `client/src/game.ts`, Hintergrund-Zonen (West City bis Arena des Turniers der Kraft) in `client/src/zones.ts`, übrige Canvas-Zeichenlogik (Plattformen, Figuren, Effekte) in `client/src/draw.ts`, Oberfläche in `client/src/App.tsx`, Styles in `client/src/theme.css`, typisierter RPC-Client in `client/src/api.ts`. Jede Datei bleibt deutlich unter 100 KB.
 - **Server** (`server/`): TypeScript-Actions für die Highscores (`getHighscores`, `submitScore`) in `server/src/actions.ts`, Datenbankschema in `server/src/schema.ts`.
 - **Datenbank:** SQLite über Drizzle, Migrationen in `drizzle/`. Die Datenbank selbst (mit den Punkteständen) ist nicht Teil dieses Repositorys.
 - Läuft als Muse-Space (siehe `space.json`); `package.json` enthält die Build-Skripte (Bun).
