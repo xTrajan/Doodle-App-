@@ -17,6 +17,7 @@
 
 export interface DrawEnv {
   ctx: CanvasRenderingContext2D;
+  W: number;
   H: number;
   time: number;
   player: any;
@@ -33,11 +34,13 @@ export interface DrawEnv {
   enemies: any[];
   shots: any[];
   particles: any[];
+  boss: any;
+  bossShots: any[];
   drawBackground: () => void;
 }
 
 export function createRenderer(): { draw: (env: DrawEnv) => void } {
-  var ctx, H, time, player, state, transformFx, form, FORMS, rand, clamp;
+  var ctx, W, H, time, player, state, transformFx, form, FORMS, rand, clamp;
 
   function roundRect(x, y, w, h, r){
     ctx.beginPath();
@@ -654,6 +657,349 @@ export function createRenderer(): { draw: (env: DrawEnv) => void } {
     ctx.restore();
   }
 
+  /* ---------------- Bosse ----------------
+     Eigene Zeichnungen im Dragon-Ball-Stil: Freezer (weiss/
+     lila, langer Schwanz), Cell (gruenes Insektenwesen mit
+     Kopf-Krone) und Majin Buu (rosa, dicker Bauch, Antenne).
+     Alle schweben oben, laden vor dem Schuss eine leuchtende
+     Kugel vor sich auf und blitzen bei einem Treffer weiss
+     auf. Darueber Name und Lebensbalken. */
+
+  function bossEyes(y, gap, color, angry){
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.ellipse(-gap, y, 4.6, 5.4, 0, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gap, y, 4.6, 5.4, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(-gap, y + 1.4, 2.4, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(gap, y + 1.4, 2.4, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "rgba(20,10,30,.85)"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    var lift = angry ? 3.4 : 1.2;
+    ctx.beginPath(); ctx.moveTo(-gap - 5.5, y - 6.5); ctx.lineTo(-gap + 4.5, y - 6.5 + lift); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(gap + 5.5, y - 6.5); ctx.lineTo(gap - 4.5, y - 6.5 + lift); ctx.stroke();
+  }
+
+  function drawFreezer(b){
+    // langer Schwanz, schwingt hinter dem Koerper
+    var sway = Math.sin(time * 0.05 + b.phase) * 7;
+    ctx.strokeStyle = "#ddd6ee"; ctx.lineWidth = 8; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(9, 20);
+    ctx.bezierCurveTo(38, 30, 46, 8 + sway, 34, -12 + sway);
+    ctx.stroke();
+    ctx.strokeStyle = "#8e4fd6"; ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(42, 16 + sway * 0.7);
+    ctx.quadraticCurveTo(45, 2 + sway, 34, -12 + sway);
+    ctx.stroke();
+    // Beine: weiss, zusammen, spitze Fuesse nach unten
+    ctx.fillStyle = "#e9e4f6";
+    ctx.beginPath();
+    ctx.moveTo(-13, 14); ctx.lineTo(-2, 14); ctx.lineTo(-4, 40); ctx.lineTo(-9, 50); ctx.lineTo(-13, 40);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(13, 14); ctx.lineTo(2, 14); ctx.lineTo(4, 40); ctx.lineTo(9, 50); ctx.lineTo(13, 40);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#8e4fd6"; // lila Schienbein-Panzer
+    ctx.beginPath(); ctx.ellipse(-8, 33, 5, 8, 0.12, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(8, 33, 5, 8, -0.12, 0, 6.283); ctx.fill();
+    // Arme nach vorne, Haende an der Lade-Kugel
+    ctx.strokeStyle = "#e9e4f6"; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(-17, -6); ctx.lineTo(-13, 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(17, -6); ctx.lineTo(13, 22); ctx.stroke();
+    ctx.fillStyle = "#8e4fd6"; // Schulter-Panzer
+    ctx.beginPath(); ctx.arc(-18, -8, 8.5, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(18, -8, 8.5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#f2eefc"; // Haende
+    ctx.beginPath(); ctx.arc(-11, 26, 5.4, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(11, 26, 5.4, 0, 6.283); ctx.fill();
+    // Torso mit lila Brustpanzer
+    var tg = ctx.createLinearGradient(0, -16, 0, 20);
+    tg.addColorStop(0, "#f6f2fd"); tg.addColorStop(1, "#cfc4e8");
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.moveTo(-16, -14); ctx.lineTo(16, -14); ctx.lineTo(11, 18); ctx.lineTo(-11, 18);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(110,80,160,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
+    var cg = ctx.createRadialGradient(-4, -10, 2, 0, -4, 17);
+    cg.addColorStop(0, "#c99aff"); cg.addColorStop(1, "#7c3fd1");
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.ellipse(0, -4, 13.5, 11, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "rgba(70,40,120,.55)"; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-8, 10); ctx.lineTo(8, 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-7, 14.5); ctx.lineTo(7, 14.5); ctx.stroke();
+    // Kopf: langgezogen, lila Kuppel, rote Augen
+    ctx.fillStyle = "#f2eefc";
+    ctx.beginPath(); ctx.ellipse(0, -30, 14.5, 17, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "rgba(110,80,160,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
+    var dg = ctx.createRadialGradient(-4, -44, 2, 0, -38, 16);
+    dg.addColorStop(0, "#d3aaff"); dg.addColorStop(1, "#7c3fd1");
+    ctx.fillStyle = dg;
+    ctx.beginPath(); ctx.ellipse(0, -40, 13, 10.5, 0, Math.PI, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -40.5, 13, 3.6, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#8e4fd6"; // Seiten-Flossen
+    ctx.beginPath(); ctx.moveTo(-13, -34); ctx.lineTo(-21, -28); ctx.lineTo(-13.5, -25); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(13, -34); ctx.lineTo(21, -28); ctx.lineTo(13.5, -25); ctx.closePath(); ctx.fill();
+    bossEyes(-29, 6.4, "#d92b20", true);
+    ctx.strokeStyle = "#5a3a7a"; ctx.lineWidth = 2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(1.5, -19.5, 4.6, Math.PI * 0.15, Math.PI * 0.75); ctx.stroke(); // fieses Grinsen
+  }
+
+  function drawCell(b){
+    // Fluegel hinter dem Koerper
+    var flap = Math.sin(time * 0.09 + b.phase) * 4;
+    ctx.fillStyle = "rgba(38,84,44,.72)";
+    ctx.beginPath(); ctx.ellipse(-30, -2 + flap * 0.4, 11, 30, 0.5, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(30, -2 - flap * 0.4, 11, 30, -0.5, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "rgba(20,50,26,.8)"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(-30, -2 + flap * 0.4, 11, 30, 0.5, 0, 6.283); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(30, -2 - flap * 0.4, 11, 30, -0.5, 0, 6.283); ctx.stroke();
+    // Beine dunkelgruen mit Flecken
+    ctx.fillStyle = "#2e6b34";
+    ctx.beginPath();
+    ctx.moveTo(-14, 14); ctx.lineTo(-3, 14); ctx.lineTo(-5, 42); ctx.lineTo(-13, 48); ctx.lineTo(-14, 40);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(14, 14); ctx.lineTo(3, 14); ctx.lineTo(5, 42); ctx.lineTo(13, 48); ctx.lineTo(14, 40);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#173d1e";
+    [[-9, 24], [-7, 34], [9, 24], [7, 34]].forEach(function(s){
+      ctx.beginPath(); ctx.arc(s[0], s[1], 2.6, 0, 6.283); ctx.fill();
+    });
+    // Arme gruen, helle Haende an der Lade-Kugel
+    ctx.strokeStyle = "#357a3c"; ctx.lineWidth = 9.5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-18, -6); ctx.lineTo(-13, 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18, -6); ctx.lineTo(13, 22); ctx.stroke();
+    ctx.fillStyle = "#1e4d26"; // Schulter-Panzer
+    ctx.beginPath(); ctx.arc(-19, -8, 9, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(19, -8, 9, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#cfe8b8";
+    ctx.beginPath(); ctx.arc(-11, 26, 5.6, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(11, 26, 5.6, 0, 6.283); ctx.fill();
+    // Torso gruen mit schwarzer Brustplatte und Flecken
+    var tg = ctx.createLinearGradient(0, -16, 0, 20);
+    tg.addColorStop(0, "#4da355"); tg.addColorStop(1, "#2e6b34");
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.moveTo(-17, -14); ctx.lineTo(17, -14); ctx.lineTo(12, 18); ctx.lineTo(-12, 18);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(15,45,20,.6)"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = "#14261a";
+    ctx.beginPath(); ctx.ellipse(0, -5, 13, 10.5, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#e8762d"; // oranger Kern in der Brust
+    ctx.beginPath(); ctx.arc(0, -5, 4.2, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#173d1e";
+    [[-13, 8], [13, 8], [-9, 15], [9, 15]].forEach(function(s){
+      ctx.beginPath(); ctx.arc(s[0], s[1], 2.4, 0, 6.283); ctx.fill();
+    });
+    // Kopf mit Krone: zwei hohe Hoerner, helles Gesicht
+    ctx.fillStyle = "#2e6b34";
+    ctx.beginPath();
+    ctx.moveTo(-15, -26); ctx.lineTo(-19, -56); ctx.lineTo(-6, -40); ctx.lineTo(-4, -30);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(15, -26); ctx.lineTo(19, -56); ctx.lineTo(6, -40); ctx.lineTo(4, -30);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#173d1e";
+    ctx.beginPath(); ctx.arc(-14.5, -42, 2.6, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(14.5, -42, 2.6, 0, 6.283); ctx.fill();
+    var fg = ctx.createRadialGradient(-4, -36, 2, 0, -29, 16);
+    fg.addColorStop(0, "#e4f2cc"); fg.addColorStop(1, "#b9d69a");
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.ellipse(0, -29, 13.5, 15.5, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "rgba(60,90,40,.55)"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = "#2e6b34"; // Stirn-Platte
+    ctx.beginPath(); ctx.ellipse(0, -40, 11, 6, 0, Math.PI, 6.283); ctx.fill();
+    bossEyes(-29, 6.2, "#e85d1f", true);
+    ctx.strokeStyle = "#3d5a26"; ctx.lineWidth = 2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(0, -19, 5, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+  }
+
+  function drawBuu(b){
+    var bounce = Math.sin(time * 0.07 + b.phase) * 1.6;
+    // weisse Pluderhose und schwarze Schuhe mit Goldrand
+    ctx.fillStyle = "#f4f1ea";
+    ctx.beginPath();
+    ctx.moveTo(-17, 16); ctx.lineTo(-2, 16); ctx.lineTo(-4, 42); ctx.lineTo(-16, 42);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(17, 16); ctx.lineTo(2, 16); ctx.lineTo(4, 42); ctx.lineTo(16, 42);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(150,140,120,.6)"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-16, 38); ctx.lineTo(-4, 38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16, 38); ctx.lineTo(4, 38); ctx.stroke();
+    ctx.fillStyle = "#26222e";
+    ctx.beginPath(); ctx.ellipse(-11, 47, 9, 5.4, 0, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(11, 47, 9, 5.4, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#e8c268";
+    ctx.fillRect(-19, 42.5, 16, 3);
+    ctx.fillRect(3, 42.5, 16, 3);
+    // dicke rosa Arme, Haende an der Lade-Kugel
+    ctx.strokeStyle = "#f49ac1"; ctx.lineWidth = 12; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-21, -4); ctx.lineTo(-14, 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(21, -4); ctx.lineTo(14, 22); ctx.stroke();
+    ctx.fillStyle = "#f7b1cd";
+    ctx.beginPath(); ctx.arc(-11, 26, 6.4, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(11, 26, 6.4, 0, 6.283); ctx.fill();
+    // dicker Bauch mit schwarzer Weste und Goldrand
+    var bg2 = ctx.createRadialGradient(-6, -6, 4, 0, 2, 27);
+    bg2.addColorStop(0, "#ffc2da"); bg2.addColorStop(1, "#ef83ae");
+    ctx.fillStyle = bg2;
+    ctx.beginPath(); ctx.ellipse(0, 2 + bounce * 0.4, 23, 21, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#2b2733"; // Weste links/rechts offen
+    ctx.beginPath();
+    ctx.moveTo(-23, -8); ctx.quadraticCurveTo(-14, -16, -7, -13);
+    ctx.quadraticCurveTo(-12, 2, -10, 16); ctx.quadraticCurveTo(-19, 14, -23, 4);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(23, -8); ctx.quadraticCurveTo(14, -16, 7, -13);
+    ctx.quadraticCurveTo(12, 2, 10, 16); ctx.quadraticCurveTo(19, 14, 23, 4);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#e8c268"; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(-7, -13); ctx.quadraticCurveTo(-12, 2, -10, 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7, -13); ctx.quadraticCurveTo(12, 2, 10, 16); ctx.stroke();
+    ctx.fillStyle = "#e8c268"; // Guertel-Schnalle
+    ctx.beginPath(); ctx.arc(0, 19, 5, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "#b8912f"; ctx.lineWidth = 1.4; ctx.stroke();
+    // Kopf: rosa, Antenne, breites Grinsen
+    ctx.strokeStyle = "#f49ac1"; ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(0, -42);
+    ctx.bezierCurveTo(2, -56, 14, -58, 17, -48 + bounce);
+    ctx.stroke();
+    ctx.fillStyle = "#f7b1cd";
+    ctx.beginPath(); ctx.arc(17, -47 + bounce, 5, 0, 6.283); ctx.fill();
+    var hg = ctx.createRadialGradient(-5, -38, 3, 0, -29, 19);
+    hg.addColorStop(0, "#ffc9de"); hg.addColorStop(1, "#f08fb6");
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.ellipse(0, -29, 16.5, 15, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "rgba(180,90,125,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = "#e87ba6"; // Ohr-Loecher
+    ctx.beginPath(); ctx.arc(-15.5, -27, 3, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(15.5, -27, 3, 0, 6.283); ctx.fill();
+    bossEyes(-32, 6.6, "#26222e", false);
+    // breites Grinsen mit Zaehnen
+    ctx.fillStyle = "#7a2b3d";
+    ctx.beginPath(); ctx.ellipse(0, -20, 8.5, 5, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-7.6, -20.6, 15.2, 3.4);
+    ctx.strokeStyle = "rgba(122,43,61,.7)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-2.6, -20.6); ctx.lineTo(-2.6, -17.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(2.6, -20.6); ctx.lineTo(2.6, -17.2); ctx.stroke();
+  }
+
+  function drawBoss(b){
+    if (!b) return;
+    ctx.save();
+    var wob = b.wobble > 0 ? Math.sin(time * 1.4) * 4 * b.wobble : 0;
+    ctx.translate(b.x + wob, b.y);
+    // dunkle Aura in der Boss-Farbe
+    var flicker = 1 + Math.sin(time * 0.55 + b.phase) * 0.06;
+    var glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 86 * flicker);
+    glow.addColorStop(0, "rgba(" + b.rgb + ",.38)");
+    glow.addColorStop(0.6, "rgba(" + b.rgb + ",.15)");
+    glow.addColorStop(1, "rgba(" + b.rgb + ",0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.ellipse(0, 0, 62 * flicker, 80 * flicker, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "rgba(" + b.rgb + ",.16)";
+    ctx.beginPath();
+    var steps = 24;
+    for (var i = 0; i <= steps; i++) {
+      var a = (i / steps) * Math.PI * 2;
+      var spike = 1 + 0.18 * Math.sin(a * 8 - time * 0.9 + b.phase);
+      var px = Math.cos(a) * 44 * spike;
+      var py = Math.sin(a) * 58 * spike;
+      if (py < 0) py *= 1.18;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+
+    if (b.kind === "freezer") drawFreezer(b);
+    else if (b.kind === "cell") drawCell(b);
+    else drawBuu(b);
+
+    // Lade-Kugel vor den Haenden: waechst kurz vor dem Schuss
+    if (b.charge > 0) {
+      var cr = 5 + b.charge * 11 + Math.sin(time * 1.3) * 1.4;
+      var cglow = ctx.createRadialGradient(0, 28, 1, 0, 28, cr * 2.6);
+      cglow.addColorStop(0, "rgba(255,255,255,.9)");
+      cglow.addColorStop(0.4, b.ball);
+      cglow.addColorStop(1, "rgba(" + b.rgb + ",0)");
+      ctx.fillStyle = cglow;
+      ctx.beginPath(); ctx.arc(0, 28, cr * 2.6, 0, 6.283); ctx.fill();
+      ctx.fillStyle = b.ball;
+      ctx.beginPath(); ctx.arc(0, 28, cr, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.95)";
+      ctx.beginPath(); ctx.arc(0, 28, cr * 0.42, 0, 6.283); ctx.fill();
+    }
+    // Treffer-Blitz
+    if (b.flash > 0) {
+      ctx.fillStyle = "rgba(255,255,255," + (b.flash * 0.5).toFixed(3) + ")";
+      ctx.beginPath(); ctx.ellipse(0, -2, 34, 52, 0, 0, 6.283); ctx.fill();
+    }
+    ctx.restore();
+
+    // Name und Lebensbalken ueber dem Boss
+    var barW = 118, barH = 10;
+    var barX = clamp(b.x - barW / 2, 8, Math.max(8, W - barW - 8));
+    var barY = Math.max(76, b.y - 84);
+    ctx.save();
+    ctx.font = "800 14px ui-rounded, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    ctx.fillText(b.name.toUpperCase(), barX + barW / 2 + 1, barY - 6 + 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(b.name.toUpperCase(), barX + barW / 2, barY - 6);
+    ctx.fillStyle = "rgba(8,14,30,.78)";
+    roundRect(barX - 2, barY - 2, barW + 4, barH + 4, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(" + b.rgb + ",.9)"; ctx.lineWidth = 1.6;
+    roundRect(barX - 2, barY - 2, barW + 4, barH + 4, 7); ctx.stroke();
+    var frac = clamp(b.hp / b.maxHp, 0, 1);
+    if (frac > 0) {
+      var lg = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+      lg.addColorStop(0, "#ff5040");
+      lg.addColorStop(0.55, "#ff9a2e");
+      lg.addColorStop(1, "#ffd94d");
+      ctx.fillStyle = lg;
+      roundRect(barX, barY, Math.max(barH, barW * frac), barH, 5); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.4)";
+      roundRect(barX + 2, barY + 1.6, Math.max(4, barW * frac - 4), 3, 1.5); ctx.fill();
+    }
+    // Treffer-Marken: ein Strich pro Leben
+    ctx.strokeStyle = "rgba(8,14,30,.65)"; ctx.lineWidth = 1.4;
+    for (var m = 1; m < b.maxHp; m++) {
+      var mx = barX + (barW / b.maxHp) * m;
+      ctx.beginPath(); ctx.moveTo(mx, barY + 1); ctx.lineTo(mx, barY + barH - 1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* Energie-Kugel des Bosses: leuchtende Kugel mit Schweif
+     nach oben, in der Farbe des Bosses. */
+  function drawBossShot(s){
+    var pulse = 1 + Math.sin(time * 0.9 + s.phase) * 0.13;
+    var R = s.r * pulse;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = "rgba(" + s.rgb + ",.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, -R * 1.25, R * 0.52, R * 1.55, 0, 0, 6.283);
+    ctx.fill();
+    var glow = ctx.createRadialGradient(0, 0, 2, 0, 0, R * 3);
+    glow.addColorStop(0, "rgba(" + s.rgb + ",.55)");
+    glow.addColorStop(1, "rgba(" + s.rgb + ",0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, R * 3, 0, 6.283); ctx.fill();
+    var g = ctx.createRadialGradient(-R * 0.3, -R * 0.35, 1, 0, 0, R);
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.45, s.color);
+    g.addColorStop(1, "rgba(" + s.rgb + ",1)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.95)";
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.38, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
   /* Glowing ki orb with a trailing tail, in the aura colour of
      the form it was fired in (Blue Kaioken: blue orb, red tail). */
   function drawShot(s){
@@ -687,12 +1033,12 @@ export function createRenderer(): { draw: (env: DrawEnv) => void } {
   }
 
   function draw(env: DrawEnv){
-    ctx = env.ctx; H = env.H; time = env.time; player = env.player;
+    ctx = env.ctx; W = env.W; H = env.H; time = env.time; player = env.player;
     state = env.state; transformFx = env.transformFx;
     form = env.form; FORMS = env.FORMS; rand = env.rand; clamp = env.clamp;
     var shake = env.shake, platforms = env.platforms, stars = env.stars,
         items = env.items, enemies = env.enemies, shots = env.shots,
-        particles = env.particles;
+        particles = env.particles, boss = env.boss, bossShots = env.bossShots;
     ctx.save();
     if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
     env.drawBackground();
@@ -701,10 +1047,12 @@ export function createRenderer(): { draw: (env: DrawEnv) => void } {
     for (i = 0; i < stars.length; i++) if (!stars[i].taken) drawCollectible(stars[i]);
     for (i = 0; i < items.length; i++) if (!items[i].taken) drawItem(items[i]);
     for (i = 0; i < enemies.length; i++) drawEnemy(enemies[i]);
+    drawBoss(boss);
     drawAura();
     drawMount();
     drawPlayer();
     for (i = 0; i < shots.length; i++) drawShot(shots[i]);
+    for (i = 0; i < bossShots.length; i++) drawBossShot(bossShots[i]);
     for (i = 0; i < particles.length; i++) {
       var pt = particles[i];
       ctx.globalAlpha = Math.max(0, pt.life);
