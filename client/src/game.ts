@@ -901,11 +901,30 @@ export function initGame(deps: GameDeps): () => void {
   var rowsSinceFlight = 99; // cooldown counter for cloud/dragon items
   var ascent, maxAscent, bonus, starCount;
   var boss = null, bossOrbs = [], nextBossAt = 250;
+  // Original vector interpretations of the characters' defining silhouettes.
   var bossProfiles = [
-    {name:"Piccolo Daimao", skin:"#70bd58", dark:"#286c43", trim:"#a66ad4", eye:"#f8e5a1"},
-    {name:"Freezer", skin:"#f3e8fa", dark:"#a58abb", trim:"#9140b9", eye:"#ee5269"},
-    {name:"Cell", skin:"#8acb4b", dark:"#234f3d", trim:"#e1b969", eye:"#e94f79"},
-    {name:"Jiren", skin:"#b0a7b0", dark:"#615864", trim:"#d63842", eye:"#1e1821"}
+    {id:"piccolo",name:"Piccolo Daimao",skin:"#79bf61",dark:"#326a40",trim:"#b466b7"},
+    {id:"frieza",name:"Freezer",skin:"#eee8f5",dark:"#a99ab9",trim:"#8737b0"},
+    {id:"cell",name:"Cell",skin:"#88c94d",dark:"#31583d",trim:"#d2b45c"},
+    {id:"jiren",name:"Jiren",skin:"#b4aab4",dark:"#62596c",trim:"#d93e48"},
+    {id:"buu",name:"Majin Buu",skin:"#ef91b2",dark:"#b95178",trim:"#e2b43e"},
+    {id:"beerus",name:"Beerus",skin:"#a87acb",dark:"#654785",trim:"#e8bd54"},
+    {id:"black",name:"Goku Black",skin:"#e8b18b",dark:"#aa705a",trim:"#e598ae"},
+    {id:"zamasu",name:"Zamasu",skin:"#84bd85",dark:"#477e58",trim:"#6bb5d6"},
+    {id:"hit",name:"Hit",skin:"#b099c6",dark:"#715d89",trim:"#6a4b86"},
+    {id:"raditz",name:"Raditz",skin:"#dca780",dark:"#9e6d54",trim:"#d6b36a"},
+    {id:"nappa",name:"Nappa",skin:"#e7b28a",dark:"#ae795d",trim:"#d6b36a"},
+    {id:"vegeta",name:"Vegeta",skin:"#edba92",dark:"#a77459",trim:"#d6b36a"},
+    {id:"tao",name:"Tao Pai Pai",skin:"#e6b28d",dark:"#a6745f",trim:"#d580a1"},
+    {id:"pilaf",name:"Pilaf",skin:"#78b7db",dark:"#447eaf",trim:"#bc7253"},
+    {id:"gero",name:"Dr. Gero",skin:"#e2b795",dark:"#9b705c",trim:"#b24645"},
+    {id:"a17",name:"C 17",skin:"#edbd98",dark:"#aa745b",trim:"#e6a544"},
+    {id:"a18",name:"C 18",skin:"#edbd98",dark:"#aa745b",trim:"#9cc7e6"},
+    {id:"dabura",name:"Dabura",skin:"#c6514b",dark:"#8a3439",trim:"#e5c065"},
+    {id:"babidi",name:"Babidi",skin:"#e7c86d",dark:"#a48749",trim:"#765499"},
+    {id:"broly",name:"Broly",skin:"#e4aa80",dark:"#a76c50",trim:"#88ba44"},
+    {id:"fusion",name:"Zamasu fusioniert",skin:"#85ba83",dark:"#487957",trim:"#c34258"},
+    {id:"red",name:"General Red",skin:"#dfaa86",dark:"#a06e56",trim:"#b93840"}
   ];
   var combo = 0, comboTime = 0;
   var comboEl = document.createElement("div");
@@ -965,6 +984,226 @@ export function initGame(deps: GameDeps): () => void {
       }
     }
   }
+
+  var bossPathCache = new Map();
+  function bossPath(d){
+    if (!bossPathCache.has(d)) bossPathCache.set(d, new Path2D(d));
+    return bossPathCache.get(d);
+  }
+  function drawBossFigure(p){
+    var id = p.id, ink = "#292036";
+    if (id === "jiren" || id === "nappa" || id === "broly") ctx.scale(1.25, .97);
+    else if (id === "beerus") ctx.scale(.83, 1.07);
+    else if (id === "babidi" || id === "pilaf") ctx.scale(.85, .83);
+    function path(d, fill, stroke){
+      var q = bossPath(d);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(q); }
+      if (stroke !== false) { ctx.strokeStyle = stroke || ink; ctx.lineWidth = 1.5; ctx.stroke(q); }
+    }
+    function oval(x,y,rx,ry,c,stroke){
+      ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+      ctx.fillStyle = c; ctx.fill();
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.3; ctx.stroke(); }
+    }
+    function line(d,c,w){
+      ctx.strokeStyle = c; ctx.lineWidth = w || 1.5; ctx.stroke(bossPath(d));
+    }
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    var saiyan = id === "raditz" || id === "nappa" || id === "vegeta";
+    var kai = id === "black" || id === "zamasu" || id === "fusion";
+    var armor = id === "cell" || id === "frieza" || saiyan;
+    var suit = id === "jiren" ? "#c93440" : id === "hit" ? "#654b82" :
+      kai ? "#353040" : id === "piccolo" ? "#28594f" : id === "beerus" ? "#497fc2" :
+      id === "tao" ? "#c17a9b" : id === "pilaf" ? "#b36b44" :
+      id === "gero" || id === "red" ? "#b43e43" : id === "a17" ? "#353846" :
+      id === "a18" ? "#303543" : id === "dabura" ? "#e9e0ca" :
+      id === "babidi" ? "#755498" : id === "broly" ? p.skin : p.skin;
+    var pants = id === "buu" ? "#eee6f4" : id === "beerus" ? "#4989ce" :
+      kai ? "#45415a" : saiyan ? "#354f9a" : id === "jiren" ? "#34303e" : id === "broly" ? "#805499" :
+      id === "a17" ? "#53677b" : id === "a18" ? "#363442" : suit;
+    // Tails, capes, wings and long hair sit behind the body.
+    if (id === "frieza" || id === "beerus") {
+      line("M 10 14 C 44 12 43 39 27 41 C 15 43 19 29 28 31",ink,8);
+      line("M 10 14 C 44 12 43 39 27 41 C 15 43 19 29 28 31",p.skin,5);
+    }
+    if (id === "dabura" || id === "babidi") path("M -15 -15 L -28 -9 L -34 32 Q 0 42 34 32 L 28 -9 L 15 -15 Z","#423750");
+    if (id === "a18") path("M -12 -32 L -17 -11 L -10 -10 L 0 -18 L 10 -10 L 17 -11 L 12 -32 Z","#e6bd67");
+    if (id === "piccolo") {
+      path("M -15 -15 L -30 -5 L -36 32 Q 0 42 36 32 L 30 -5 L 15 -15 Z","#95528f");
+      path("M -16 -16 L -27 -10 L -19 -4 L -10 -10 M 16 -16 L 27 -10 L 19 -4 L 10 -10","#e1bd6b");
+    }
+    if (id === "buu") {
+      path("M -13 -14 L -28 -11 L -33 28 Q 0 35 33 28 L 28 -11 L 13 -14 Z","#e6dcef");
+      path("M 3 -39 Q 10 -53 23 -48 Q 31 -44 26 -39 Q 20 -44 13 -39 Z",p.skin);
+    }
+    if (id === "cell") {
+      path("M -12 -15 Q -30 -18 -34 22 L -18 13 L -4 -6 Z","#283d3e");
+      path("M 12 -15 Q 30 -18 34 22 L 18 13 L 4 -6 Z","#283d3e");
+    }
+    if (id === "raditz") {
+      path("M -15 -35 L -29 -16 L -35 19 L -26 14 L -31 34 L -14 25 L 0 -12 L 14 25 L 31 34 L 26 14 L 35 19 L 29 -16 L 15 -35 Z","#302638");
+      line("M -23 -13 Q -25 5 -29 20 M 23 -13 Q 25 5 29 20","#514154",1.5);
+    }
+    // Legs and boots.
+    if (id === "buu") {
+      path("M -14 12 Q -24 22 -17 38 L -5 39 Q -1 26 0 15 Z M 14 12 Q 24 22 17 38 L 5 39 Q 1 26 0 15 Z",pants);
+    } else path("M -13 12 L -1 13 L -3 32 L -8 42 L -19 40 L -16 29 Z",pants);
+    if (id !== "buu") path("M 13 12 L 1 13 L 3 32 L 8 42 L 19 40 L 16 29 Z",pants);
+    var boot = id === "buu" ? "#e5b644" : kai || id === "jiren" || saiyan ? "#eee7da" :
+      id === "beerus" ? "#e0b548" : p.dark;
+    path("M -19 33 L -6 35 L -8 42 L -21 46 L -24 43 Z",boot);
+    path("M 19 33 L 6 35 L 8 42 L 21 46 L 24 43 Z",boot);
+    line("M -19 36 L -8 38 M 19 36 L 8 38",p.dark,1.3);
+    // Arms and torso.
+    path("M -12 -13 Q -22 -18 -25 -7 L -30 8 L -24 15 L -18 11 L -14 0 Z",suit);
+    path("M 12 -13 Q 22 -18 25 -7 L 30 8 L 24 15 L 18 11 L 14 0 Z",suit);
+    oval(-25,13,5,6,p.skin,ink); oval(25,13,5,6,p.skin,ink);
+    path("M -12 -16 Q 0 -20 12 -16 L 18 -5 L 13 16 Q 0 21 -13 16 L -18 -5 Z",suit);
+    if (id === "jiren") {
+      path("M -12 -16 Q -23 -19 -26 -7 L -17 -2 L -12 -8 M 12 -16 Q 23 -19 26 -7 L 17 -2 L 12 -8","#d23d46");
+      line("M -22 -12 Q -18 -15 -14 -12 M 22 -12 Q 18 -15 14 -12","#fa7c70",1.5);
+    }
+    if (id === "buu") {
+      oval(-15,-10,5,4,p.skin,ink); oval(15,-10,5,4,p.skin,ink);
+      line("M -6 -6 Q 0 -2 6 -6 M 0 0 L 0 7",p.dark,1.3);
+    }
+    if (id === "frieza" || id === "cell") {
+      line("M -23 0 L -20 6 M 23 0 L 20 6 M -13 23 L -11 29 M 13 23 L 11 29",p.dark,1.3);
+    }
+    if (saiyan) {
+      path("M -12 -15 L -6 -12 L -10 -4 L 10 -4 L 6 -12 L 12 -15 L 17 -4 L 12 15 L -12 15 L -17 -4 Z","#e9e5d5");
+      path("M -10 1 L 10 1 L 9 12 L -9 12 Z","#c7a651");
+      line("M -9 5 L 9 5 M -9 9 L 9 9","#816b36");
+    } else if (id === "cell") {
+      path("M -11 -14 L 0 -8 L 11 -14 L 15 -3 L 9 10 L 0 14 L -9 10 L -15 -3 Z","#a5d755");
+      path("M -11 -8 L -2 -5 L -3 7 L -12 1 Z M 11 -8 L 2 -5 L 3 7 L 12 1 Z","#343841");
+      for (var n=0;n<10;n++) {
+        var xx = (n%2 ? 1 : -1) * (8 + (n%3)*3), yy = -10 + n*2.5;
+        oval(xx,yy,1.5,2,"#30583c");
+      }
+    } else if (id === "frieza") {
+      oval(0,-6,10,8,p.trim,ink);
+      oval(-17,-9,5,7,p.trim,ink); oval(17,-9,5,7,p.trim,ink);
+      path("M -7 10 Q 0 14 7 10 L 8 15 L -8 15 Z",p.dark);
+    } else if (id === "jiren") {
+      path("M -17 -9 L -9 -12 L -4 5 L 0 13 L 4 5 L 9 -12 L 17 -9 L 13 16 L -13 16 Z","#332d39");
+      path("M -5 -12 L 0 -6 L 5 -12 L 2 3 L -2 3 Z","#e65052");
+    } else if (id === "buu") {
+      path("M -13 10 Q 0 15 13 10 L 14 17 Q 0 22 -14 17 Z","#282132");
+      oval(0,15,5,4,"#e4b83f",ink); line("M -2 12 L 0 17 L 2 12",ink,1);
+      for (var k=0;k<4;k++) oval(-8+k*5,-7+(k%2)*3,1,1,p.dark);
+    } else if (id === "beerus") {
+      path("M -16 -15 L 0 -9 L 16 -15 L 12 -3 L 0 3 L -12 -3 Z","#27263a",p.trim);
+      path("M 0 -9 L 4 -5 L 0 0 L -4 -5 Z","#5ea6e0",p.trim);
+      path("M -13 10 L 13 10 L 13 16 L -13 16 Z",p.trim);
+    } else if (kai) {
+      path("M -11 -15 L -5 -10 L 0 -3 L 5 -10 L 11 -15 L 14 -5 L 8 10 L -8 10 L -14 -5 Z","#353040","#d6ae5e");
+      path("M -13 9 L 13 9 L 13 15 L -13 15 Z",id === "black" ? "#b62e42" : "#71b5d9");
+    } else if (id === "hit") {
+      path("M -13 -18 L -8 -23 L 8 -23 L 13 -18 L 9 -8 L -9 -8 Z","#73568f");
+      line("M 0 -10 L 0 16 M -13 -3 L -3 2 M 13 -3 L 3 2 M -12 5 L -3 9 M 12 5 L 3 9","#a58ab7");
+    } else if (id === "a17" || id === "a18") {
+      path("M -10 -14 L 0 -8 L 10 -14 L 12 12 L 0 16 L -12 12 Z","#303541");
+      if (id === "a17") path("M -12 -16 Q 0 -20 12 -16 L 9 -10 L -10 -10 Z","#e6ad44");
+      else {
+        path("M -8 -13 L 0 -9 L 8 -13 L 6 8 L -6 8 Z","#cbd4e4");
+        line("M -6 -5 L 6 -5 M -6 0 L 6 0 M -5 5 L 5 5","#6577a0",2);
+      }
+    } else if (id === "broly") {
+      path("M -11 8 L 0 12 L 11 8 L 17 20 L 7 28 L 0 22 L -8 28 L -17 20 Z","#83ad3e");
+      path("M -13 -14 L 0 -10 L 13 -14 L 9 -9 L -9 -9 Z","#d9b747");
+      oval(0,-10,3,3,"#38a9a0",ink);
+    } else if (id === "gero" || id === "red" || id === "dabura" || id === "babidi") {
+      path("M -11 -14 L 0 -7 L 11 -14 L 7 5 L -7 5 Z",p.trim);
+      path("M -13 10 L 13 10 L 13 15 L -13 15 Z","#463643");
+    } else if (id === "piccolo") {
+      path("M -12 -12 L 0 -5 L 12 -12 L 10 13 L -10 13 Z","#326756");
+      oval(0,0,5,6,"#d1a944",ink); line("M -2 -3 L 2 3 M 2 -3 L -2 3",ink);
+    } else {
+      path("M -8 -15 L 0 -7 L 8 -15 L 4 8 L -4 8 Z",p.trim);
+    }
+    // Head, ears and distinctive hair or head shapes.
+    var longEars = id === "piccolo" || id === "beerus" || kai;
+    if (longEars) {
+      path(id === "beerus" ? "M -11 -34 L -22 -51 L -20 -25 Z M 11 -34 L 22 -51 L 20 -25 Z" :
+        "M -11 -30 L -20 -35 L -16 -22 Z M 11 -30 L 20 -35 L 16 -22 Z",p.skin);
+    }
+    oval(0,-27,13,15,id === "cell" ? "#b6a4c7" : p.skin,ink);
+    if (id === "gero") {
+      path("M -15 -34 Q -15 -47 0 -47 Q 15 -47 15 -34 L 13 -31 L -13 -31 Z","#dedce2");
+      oval(0,-39,3,3,"#b43d48",ink);
+      path("M -11 -23 Q -8 -13 0 -11 Q 8 -13 11 -23 L 5 -19 L 0 -21 L -5 -19 Z","#e1dbe0");
+    } else if (id === "red") {
+      path("M -14 -34 L -12 -43 L 10 -43 L 15 -34 L 18 -32 L -13 -31 Z","#b93840");
+      oval(0,-38,3,3,"#dfb348",ink);
+      line("M -8 -20 Q -3 -17 0 -20 Q 3 -17 8 -20","#583a32",2);
+    } else if (id === "a17" || id === "a18") {
+      var hc = id === "a17" ? "#302939" : "#e6bd67";
+      path("M -13 -27 Q -17 -43 0 -44 Q 16 -43 14 -27 L 9 -35 L 3 -38 L -5 -32 L -9 -23 Z",hc);
+      if (id === "a18") path("M -13 -33 L -15 -17 L -8 -20 L -8 -34 M 12 -33 L 15 -17 L 8 -20 L 8 -34",hc);
+    } else if (id === "dabura") {
+      path("M -12 -29 L -16 -37 L -8 -43 L 0 -38 L 10 -43 L 15 -34 L 12 -29 L 4 -35 L -5 -34 Z","#302635");
+      path("M -12 -26 L -21 -34 L -15 -21 M 12 -26 L 21 -34 L 15 -21",p.skin);
+      line("M -3 -19 L 0 -17 L 3 -19",p.dark);
+    } else if (id === "babidi") {
+      oval(0,-35,12,10,p.skin,ink);
+      path("M -12 -30 L -21 -35 L -16 -22 M 12 -30 L 21 -35 L 16 -22",p.skin);
+      line("M -8 -38 Q 0 -42 8 -38 M -6 -35 Q 0 -38 6 -35",p.dark);
+    } else if (id === "broly") {
+      path("M -14 -28 L -20 -40 L -12 -38 L -17 -51 L -7 -43 L 0 -56 L 5 -43 L 14 -51 L 12 -39 L 19 -42 L 13 -28 L 4 -34 L 0 -29 L -6 -36 Z","#a5c955");
+    } else if (id === "frieza") {
+      oval(0,-37,9,7,p.trim,ink);
+      oval(-11,-28,3,6,p.trim); oval(11,-28,3,6,p.trim);
+    } else if (id === "cell") {
+      path("M -13 -27 L -20 -49 L -8 -40 L 0 -45 L 8 -40 L 20 -49 L 13 -27 L 8 -34 L -8 -34 Z","#44884a");
+      line("M -17 -44 L -12 -35 M 17 -44 L 12 -35","#a3d45a");
+      oval(0,-37,3,3,p.trim);
+    } else if (id === "piccolo") {
+      line("M -6 -39 L -10 -47 M 6 -39 L 10 -47",p.dark,2.5);
+      oval(-10,-47,2,2,p.skin,ink); oval(10,-47,2,2,p.skin,ink);
+    } else if (id === "buu") {
+      path("M -7 -39 Q -7 -49 5 -49 Q 15 -47 19 -39 Q 10 -43 5 -38 Z",p.skin);
+      oval(-9,-25,1.5,1.5,p.dark); oval(9,-25,1.5,1.5,p.dark);
+    } else if (id === "jiren") {
+      path("M -12 -31 Q -7 -36 -2 -29 L -3 -23 Q -9 -21 -12 -27 Z M 12 -31 Q 7 -36 2 -29 L 3 -23 Q 9 -21 12 -27 Z","#25222d");
+      oval(-7,-29,1.5,2,"#ece4df"); oval(7,-29,1.5,2,"#ece4df");
+    } else if (id === "beerus") {
+      oval(-6,-28,4,2.5,"#f1d34e",ink); oval(6,-28,4,2.5,"#f1d34e",ink);
+    } else if (id === "zamasu" || id === "fusion") {
+      path("M -10 -34 Q -9 -47 0 -48 Q 11 -47 12 -34 L 5 -39 L -1 -35 L -5 -28 Z","#eae6f3");
+      if (id === "fusion") { ctx.strokeStyle = "#e9c85d"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0,-49,12,3,0,0,Math.PI*2); ctx.stroke(); }
+    } else if (id === "black" || id === "vegeta" || id === "raditz") {
+      path("M -13 -28 L -17 -40 L -11 -38 L -15 -49 L -5 -43 L 0 -55 L 5 -44 L 13 -50 L 11 -40 L 17 -43 L 12 -28 L 5 -34 L 0 -29 L -5 -35 Z","#302535");
+      if (id === "vegeta") path("M -13 -34 L -11 -40 L 0 -33 L 11 -40 L 13 -34 L 0 -29 Z","#302535");
+      if (id === "black") path("M -13 -37 L -15 -49 L -5 -43 L 0 -55 L 5 -44 L 13 -50 L 11 -40 L 17 -43 L 12 -30 L 5 -34 L 0 -29 L -5 -35 Z","#e6a1ba");
+      if (id === "raditz") { path("M 3 -30 L 14 -31 L 14 -25 L 3 -25 Z","#59b9ad"); }
+    } else if (id === "hit") {
+      path("M -12 -32 Q -12 -44 0 -44 Q 12 -44 12 -32 L 7 -36 L -8 -36 Z",p.skin);
+      line("M -8 -39 Q 0 -42 8 -39 M -9 -36 Q 0 -38 9 -36",p.dark);
+    } else if (id === "tao") {
+      path("M -12 -34 Q -10 -43 0 -42 Q 10 -42 12 -34 L 6 -36 L -7 -36 Z","#36303d");
+      line("M -9 -20 Q -3 -17 0 -21 Q 3 -17 9 -20","#392a33",2.5);
+      line("M -12 -33 Q -22 -12 -19 4","#392a33",3);
+    } else if (id === "pilaf") {
+      path("M -13 -35 Q 0 -47 13 -35 L 12 -32 L -12 -32 Z","#b97548");
+      oval(0,-42,3,3,"#e7bd59",ink);
+    } else if (id === "nappa") {
+      path("M 0 -21 Q -5 -25 -11 -19 L -7 -17 L 0 -19 L 7 -17 L 11 -19 Q 5 -25 0 -21 Z","#40303b");
+    }
+    if (id !== "jiren" && id !== "beerus") {
+      path("M -10 -30 L -2 -27 L -4 -25 L -9 -26 Z M 10 -30 L 2 -27 L 4 -25 L 9 -26 Z",
+        id === "frieza" || id === "cell" || id === "buu" ? "#eb5c72" : "#f4e9ce");
+      line("M -5 -20 Q 0 -18 5 -20",p.dark,1.2);
+    }
+    if (kai) { oval(13,-22,2.5,3.5,"#66c498",ink); }
+    if (id === "buu") {
+      oval(-8,-28,2,2,ink); oval(8,-28,2,2,ink);
+      line("M -7 -22 Q 0 -17 7 -22",p.dark,1.7);
+    }
+    if (saiyan) {
+      line("M -7 -34 L -3 -33 M 7 -34 L 3 -33",p.dark,1.2);
+    }
+  }
   function drawBoss(){
     ctx.save();
     for (var i = 0; i < bossOrbs.length; i++) {
@@ -973,52 +1212,26 @@ export function initGame(deps: GameDeps): () => void {
       ctx.fillStyle = "#ff508d"; ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffe4ee"; ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, Math.PI * 2); ctx.fill();
     }
-    if (boss) {
-      var p = bossProfiles[boss.kind];
-      ctx.translate(boss.x, boss.y);
-      function shape(points, fill, stroke) {
-        ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
-        for (var j = 1; j < points.length; j++) ctx.lineTo(points[j][0], points[j][1]);
-        ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
-        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
-      }
-      function oval(x,y,rx,ry,color) {
-        ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fill();
-      }
-      ctx.shadowColor = p.trim; ctx.shadowBlur = 12;
-      shape([[-31,18],[-23,0],[23,0],[31,18],[17,25],[-17,25]], p.trim, p.dark);
-      oval(0,-5,19,23,p.skin);
-      ctx.shadowBlur = 0;
-      if (boss.kind === 0) {
-        shape([[-15,-17],[-23,-33],[-14,-28],[-8,-18]],p.skin,p.dark);
-        shape([[15,-17],[23,-33],[14,-28],[8,-18]],p.skin,p.dark);
-        oval(-9,-25,3,3,p.dark); oval(9,-25,3,3,p.dark);
-        shape([[-20,4],[-28,-5],[-25,12],[-12,16]],p.skin,p.dark);
-        shape([[20,4],[28,-5],[25,12],[12,16]],p.skin,p.dark);
-      } else if (boss.kind === 1) {
-        oval(0,-22,13,9,p.trim);
-        shape([[-17,-15],[-25,-24],[-20,-7]],p.skin,p.dark);
-        shape([[17,-15],[25,-24],[20,-7]],p.skin,p.dark);
-      } else if (boss.kind === 2) {
-        shape([[-18,-14],[-22,-34],[-9,-25],[0,-30],[9,-25],[22,-34],[18,-14]],p.dark,p.skin);
-        oval(0,-20,5,4,p.trim);
-        oval(-22,8,3,3,p.dark); oval(22,8,3,3,p.dark);
-      } else {
-        oval(-19,-5,4,7,p.skin); oval(19,-5,4,7,p.skin);
-        shape([[-24,4],[-9,15],[0,21],[-15,20]],"#292431");
-        shape([[24,4],[9,15],[0,21],[15,20]],"#292431");
-      }
-      shape([[-15,-10],[-3,-6],[-5,-2],[-13,-4]],p.eye,p.dark);
-      shape([[15,-10],[3,-6],[5,-2],[13,-4]],p.eye,p.dark);
-      oval(-8,-5,2,2,p.dark); oval(8,-5,2,2,p.dark);
-      ctx.strokeStyle = p.dark; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(-6,8); ctx.lineTo(0,10); ctx.lineTo(6,8); ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
-      ctx.fillText(p.name + " · " + boss.hp + "/" + boss.maxHp, 0, -42);
-      ctx.fillStyle = "#381d39"; ctx.fillRect(-34, -37, 68, 5);
-      ctx.fillStyle = p.trim; ctx.fillRect(-34, -37, 68 * boss.hp / boss.maxHp, 5);
-    }
     ctx.restore();
+    if (!boss) return;
+    var p = bossProfiles[boss.kind];
+    ctx.save();
+    ctx.translate(boss.x, boss.y);
+    ctx.shadowColor = p.trim; ctx.shadowBlur = 8;
+    ovalBossGlow(p.trim);
+    ctx.shadowBlur = 0;
+    drawBossFigure(p);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center";
+    ctx.strokeStyle = "#22182c"; ctx.lineWidth = 3;
+    ctx.strokeText(p.name + " · " + boss.hp + "/" + boss.maxHp, 0, -68);
+    ctx.fillText(p.name + " · " + boss.hp + "/" + boss.maxHp, 0, -68);
+    ctx.fillStyle = "#381d39"; ctx.fillRect(-34, -63, 68, 5);
+    ctx.fillStyle = p.trim; ctx.fillRect(-34, -63, 68 * boss.hp / boss.maxHp, 5);
+    ctx.restore();
+  }
+  function ovalBossGlow(color){
+    ctx.save(); ctx.globalAlpha = .15; ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(0,0,30,46,0,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
   var lastMilestone, time = 0, shake = 0;
   var shootCooldown = 0;    // frames until the next ki blast may fire
@@ -1816,7 +2029,7 @@ export function initGame(deps: GameDeps): () => void {
       var burstShot = false;
       if (boss) {
         var bx = shot.x - boss.x, by = shot.y - boss.y;
-        if (bx * bx + by * by < (shot.r + 18) * (shot.r + 18)) {
+        if (bx * bx + by * by < (shot.r + 22) * (shot.r + 22)) {
           boss.hp--;
           awardCombo(10, "Boss-Treffer");
           burst(boss.x, boss.y, "#ff8ab2", 12, 3);
