@@ -4,14 +4,14 @@ import { initGame } from "./game";
 
 // The Chronicles of the Ape: Doodle-Jump-Hüpfspiel mit gemeinsamer
 // Highscore-Speicherung. Die Spiel-Logik liegt in game.ts; die
-// Top-10-Tabellen von Luca, Christian und Marcel kommen vom Server,
+// Top-10-Tabellen von Vegeta, Piccolo und Goku kommen vom Server,
 // damit alle Geräte dieselben Tabellen sehen.
 export function App() {
   useEffect(() => {
     return initGame({
       fetchScores: async () => (await api.getHighscores({})).tables,
       submitScore: async (player, score) =>
-        api.submitScore({ player: player as "Luca" | "Christian" | "Marcel", score }),
+        api.submitScore({ player: player as "Vegeta" | "Piccolo" | "Goku", score }),
     });
   }, []);
 
@@ -26,6 +26,7 @@ export function App() {
             <div className="score-label" id="scoreLabel">Punkte</div>
             <div className="score-value" id="score">0</div>
             <div className="score-sub" id="bestLine">Rekord: 0</div>
+            <div className="score-zone" id="zoneLine">Stufe 1 &middot; West City</div>
           </div>
           <div className="hud-buttons">
             <button className="icon-btn" id="soundBtn" type="button" aria-label="Ton an oder aus">
@@ -41,6 +42,10 @@ export function App() {
         </div>
 
         <div className="toast" id="toast" role="status"></div>
+        <div className="zone-banner" id="zoneBanner" role="status">
+          <div className="zone-title" id="zoneTitle">WEST CITY</div>
+          <div className="zone-sub" id="zoneSub">Stufe 1 von 6</div>
+        </div>
         <div className="ssj-banner" id="ssjBanner" role="status">
           <div className="ssj-title" id="ssjTitle">KAIOKEN!</div>
           <div className="ssj-sub" id="ssjSub">Rote Aura &middot; Stufe 1 von 9</div>
@@ -79,22 +84,22 @@ export function App() {
             </svg>
           </div>
           <h1>The Chronicles<br />of the <span className="gold">Ape</span></h1>
-          <p className="tagline">Springe mit dem Affen-K&auml;mpfer immer h&ouml;her hinauf &ndash; alle 200 Punkte verwandelt er sich, von Kaioken bis Ultra Instinkt!</p>
+          <p className="tagline">Springe mit dem Affen-K&auml;mpfer immer h&ouml;her hinauf &ndash; alle 200 Punkte verwandelt er sich, von Kaioken bis Ultra Instinkt! Die Reise f&uuml;hrt von West City &uuml;ber Korins Turm und die Schlangenstra&szlig;e bis zur Arena des Turniers der Kraft.</p>
 
           <div className="user-select">
             <div className="user-select-label" id="userSelectLabel">Wer spielt?</div>
             <div className="user-grid" role="group" aria-labelledby="userSelectLabel">
-              <button className="user-btn" type="button" data-user="Luca" aria-pressed="false">
-                <span className="user-name">Luca</span>
-                <span className="user-best" data-best-for="Luca">Noch kein Lauf</span>
+              <button className="user-btn" type="button" data-user="Vegeta" aria-pressed="false">
+                <span className="user-name">Vegeta</span>
+                <span className="user-best" data-best-for="Vegeta">Noch kein Lauf</span>
               </button>
-              <button className="user-btn" type="button" data-user="Christian" aria-pressed="false">
-                <span className="user-name">Christian</span>
-                <span className="user-best" data-best-for="Christian">Noch kein Lauf</span>
+              <button className="user-btn" type="button" data-user="Piccolo" aria-pressed="false">
+                <span className="user-name">Piccolo</span>
+                <span className="user-best" data-best-for="Piccolo">Noch kein Lauf</span>
               </button>
-              <button className="user-btn" type="button" data-user="Marcel" aria-pressed="false">
-                <span className="user-name">Marcel</span>
-                <span className="user-best" data-best-for="Marcel">Noch kein Lauf</span>
+              <button className="user-btn" type="button" data-user="Goku" aria-pressed="false">
+                <span className="user-name">Goku</span>
+                <span className="user-best" data-best-for="Goku">Noch kein Lauf</span>
               </button>
             </div>
           </div>
@@ -132,7 +137,7 @@ export function App() {
           <p className="tagline" id="pauseText">Kurz durchatmen. Dein K&auml;mpfer wartet.</p>
           <button className="btn" id="resumeBtn" type="button">Weiter spielen</button>
           <button className="btn btn-secondary" id="restartFromPauseBtn" type="button" style={{ marginTop: 14 }}>Von vorne</button>
-          <button className="btn btn-secondary" id="menuFromPauseBtn" type="button" style={{ marginTop: 14 }}>Benutzer wechseln</button>
+          <button className="btn btn-secondary" id="menuFromPauseBtn" type="button" style={{ marginTop: 14 }}>Spieler wechseln</button>
         </div>
 
     
@@ -150,7 +155,7 @@ export function App() {
           <p className="sync-note" role="status"></p>
           <div className="over-actions">
             <button className="btn" id="againBtn" type="button">Nochmal springen</button>
-            <button className="btn btn-secondary" id="menuFromOverBtn" type="button">Benutzer wechseln</button>
+            <button className="btn btn-secondary" id="menuFromOverBtn" type="button">Spieler wechseln</button>
           </div>
           <p className="controls-note">Tipp: Am Bildschirmrand geht es auf der anderen Seite weiter.</p>
         </div>
