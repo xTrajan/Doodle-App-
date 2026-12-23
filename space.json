@@ -1,0 +1,8 @@
+{
+  "description": "Ein Hüpfspiel im Doodle-Jump-Stil mit Dragon-Ball-Elementen und gemeinsamer Highscore-Tabelle für Luca, Christian und Marcel auf allen Geräten.",
+  "entry": "client/dist/index.html",
+  "name": "The Chronicles of the Ape",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "the-chronicles-of-the-ape"
+}

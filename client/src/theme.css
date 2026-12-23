@@ -1,0 +1,445 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #071326;
+  --surface: #0b1e3a;
+  --text: #eef4ff;
+  --dim: #a9bddd;
+  --border: rgba(148,184,235,.22);
+  --accent: #ff9a2e;
+  --on-accent: #2b1503;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}
+
+/* ---- The Chronicles of the Ape (übernommen aus der bisherigen Version) ---- */
+
+  :root{
+    --night:#071326;
+    --night-2:#0b1e3a;
+    --panel:rgba(10,27,52,.82);
+    --line:rgba(148,184,235,.22);
+    --gold:#e8c268;
+    --gold-2:#f6df9d;
+    --ki:#ff9a2e;
+    --text:#eef4ff;
+    --muted:#a9bddd;
+    --bottom: 0px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  .ape-body{
+    height:100dvh;
+    margin:0;
+    font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:
+      radial-gradient(900px 600px at 85% -10%, rgba(46,92,168,.45), transparent 60%),
+      radial-gradient(700px 500px at -10% 110%, rgba(255,154,46,.13), transparent 55%),
+      linear-gradient(180deg,#050d1d,#0a1a33 55%,#071326);
+    color:var(--text);
+    overflow:hidden;
+  }
+  .stage{
+    height:calc(100dvh - var(--bottom));
+    display:flex;align-items:center;justify-content:center;
+    padding:14px;
+  }
+  .game{
+    position:relative;
+    width:min(480px,100%);
+    height:min(820px,100%);
+    min-height:520px;
+    border-radius:28px;
+    overflow:hidden;
+    border:1px solid var(--line);
+    box-shadow:0 30px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+    background:linear-gradient(180deg,#0a1f42 0%,#081831 55%,#061224 100%);
+    touch-action:none;
+    user-select:none;-webkit-user-select:none;
+  }
+  @media (max-width:560px){
+    .stage{padding:0}
+    .game{width:100%;height:100%;min-height:0;border-radius:0;border:none}
+  }
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  /* ---------- HUD ---------- */
+  .hud{
+    position:absolute;top:0;left:0;right:0;z-index:5;
+    display:flex;align-items:flex-start;justify-content:space-between;
+    padding:calc(14px + 0px) 16px 0;
+    pointer-events:none;
+  }
+  .score-box{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:8px 14px 9px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    min-width:118px;
+  }
+  .score-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .score-value{font-size:28px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums;color:#fff}
+  .score-sub{font-size:12.5px;color:var(--gold-2);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hud-buttons{display:flex;gap:8px;pointer-events:auto}
+  .icon-btn{
+    width:44px;height:44px;min-height:44px;border-radius:14px;
+    border:1px solid var(--line);
+    background:var(--panel);color:var(--text);
+    display:grid;place-items:center;cursor:pointer;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:transform .12s ease, background .12s ease;
+  }
+  .icon-btn:active{transform:scale(.93)}
+  .icon-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .icon-btn .off{display:none}
+  .icon-btn.muted .on{display:none}
+  .icon-btn.muted .off{display:block}
+
+  .game[data-state="menu"] .hud,.game[data-state="over"] .hud{display:none}
+  .hud{transition:opacity .25s ease}
+  .toast{
+    position:absolute;top:110px;left:50%;transform:translate(-50%,-8px);z-index:6;
+    background:rgba(255,154,46,.16);border:1px solid rgba(255,154,46,.5);
+    color:#ffd9a8;font-weight:800;font-size:15px;
+    padding:8px 16px;border-radius:999px;opacity:0;pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- Verwandlungs-Formen ----------
+     --form / --form-rgb setzt das Spiel je nach Stufe
+     (Kaioken rot, Super Saiyajin golden, Blue blau,
+     Ultra Instinkt silber). HUD, Banner und Ki-Knopf
+     leuchten in der Aura-Farbe der aktuellen Form. */
+  .game{--form:#57c8ff;--form-rgb:87,200,255}
+  .score-box.formed{
+    border-color:rgba(var(--form-rgb),.85);
+    box-shadow:0 0 26px rgba(var(--form-rgb),.45), inset 0 0 18px rgba(var(--form-rgb),.16);
+  }
+  .score-box.formed .score-label{color:var(--form)}
+  .score-box.formed .score-value{color:color-mix(in srgb,var(--form) 35%,#ffffff)}
+  .ssj-banner{
+    position:absolute;top:33%;left:50%;z-index:7;
+    transform:translate(-50%,-50%) scale(.55) rotate(-3deg);
+    text-align:center;pointer-events:none;opacity:0;
+    transition:opacity .22s ease, transform .34s cubic-bezier(.2,1.7,.4,1);
+    width:100%;padding:0 16px;
+  }
+  .ssj-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-2deg)}
+  .ssj-title{
+    font-size:clamp(38px,11vw,56px);font-weight:900;font-style:italic;letter-spacing:.01em;line-height:1;
+    background:linear-gradient(180deg,#ffffff 8%,var(--form) 48%,color-mix(in srgb,var(--form) 55%,#000000) 95%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 18px rgba(var(--form-rgb),.75)) drop-shadow(0 3px 0 rgba(0,0,0,.55));
+  }
+  .ssj-sub{
+    margin-top:8px;font-size:15px;font-weight:800;color:color-mix(in srgb,var(--form) 45%,#ffffff);
+    text-shadow:0 2px 12px rgba(0,0,0,.75), 0 0 16px rgba(var(--form-rgb),.55);
+  }
+  @media (prefers-reduced-motion:reduce){.ssj-banner{transition:opacity .2s ease}}
+
+  .hint{
+    position:absolute;left:0;right:0;bottom:calc(18px + 0px);z-index:4;
+    text-align:center;color:rgba(214,228,250,.85);font-size:14px;font-weight:600;
+    pointer-events:none;transition:opacity .6s ease;text-shadow:0 2px 10px rgba(0,0,0,.6);
+    padding:0 112px 0 20px;
+  }
+  .hint.hide{opacity:0}
+
+  /* ---------- Ki-Schuss-Knopf ----------
+     Eigener Knopf im Daumenbereich unten rechts, damit Schießen
+     die Steuerung nie stört. Nur während des Spiels sichtbar;
+     gedrückt halten = Dauerfeuer im Cooldown-Takt. In einer
+     Verwandlungs-Form leuchtet er in deren Aura-Farbe. */
+  .fire-btn{
+    position:absolute;right:18px;z-index:6;
+    width:78px;height:78px;min-height:78px;border-radius:50%;
+    display:none;place-items:center;align-content:center;gap:0;
+    border:1.5px solid rgba(127,212,255,.75);
+    background:radial-gradient(circle at 35% 30%,rgba(127,212,255,.42),rgba(10,42,82,.78) 68%);
+    color:#eaf7ff;font:inherit;cursor:pointer;
+    box-shadow:0 10px 28px rgba(0,0,0,.45), 0 0 22px rgba(87,200,255,.35), inset 0 1px 0 rgba(255,255,255,.35);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    touch-action:none;user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none;
+    transition:transform .08s ease, box-shadow .12s ease, background .12s ease;
+  }
+  .game[data-state="playing"] .fire-btn{display:grid}
+  .fire-btn svg{width:36px;height:36px;pointer-events:none}
+  .fire-btn span{
+    pointer-events:none;margin-top:-5px;
+    font-size:11px;font-weight:900;letter-spacing:.22em;line-height:1;
+    text-shadow:0 1px 6px rgba(0,0,0,.6);
+  }
+  .fire-btn.held{
+    transform:scale(.91);
+    background:radial-gradient(circle at 35% 30%,rgba(190,235,255,.65),rgba(20,80,150,.85) 70%);
+    box-shadow:0 6px 18px rgba(0,0,0,.45), 0 0 34px rgba(87,200,255,.65), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .fire-btn:focus-visible{outline:3px solid rgba(127,212,255,.9);outline-offset:3px}
+  .game.formed .fire-btn{
+    border-color:rgba(var(--form-rgb),.9);
+    background:radial-gradient(circle at 35% 30%,rgba(var(--form-rgb),.5),rgba(10,27,52,.82) 68%);
+    box-shadow:0 10px 28px rgba(0,0,0,.45), 0 0 26px rgba(var(--form-rgb),.5), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .game.formed .fire-btn.held{
+    background:radial-gradient(circle at 35% 30%,rgba(var(--form-rgb),.75),rgba(10,27,52,.88) 70%);
+    box-shadow:0 6px 18px rgba(0,0,0,.45), 0 0 38px rgba(var(--form-rgb),.75), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .game.formed .fire-btn svg circle{fill:var(--form)}
+  .game.formed .fire-btn svg circle:first-of-type{fill-opacity:.3}
+  .game.formed .fire-btn svg path{fill:rgba(var(--form-rgb),.55)}
+
+  /* ---------- Overlays ---------- */
+  .overlay{
+    position:absolute;inset:0;z-index:10;
+    display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+    overflow-y:auto;
+    text-align:center;padding:28px 26px calc(28px + 0px);
+    background:linear-gradient(180deg,rgba(5,13,29,.66),rgba(5,13,29,.86) 70%);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+    transition:opacity .3s ease;
+  }
+  .overlay.hidden{display:none}
+  .hero-badge{
+    flex:0 0 auto;
+    width:76px;height:76px;border-radius:50%;
+    display:grid;place-items:center;
+    background:radial-gradient(circle at 35% 30%,rgba(255,190,90,.3),rgba(255,154,46,.08) 65%);
+    border:1px solid rgba(255,154,46,.55);
+    box-shadow:0 0 44px rgba(255,154,46,.25);
+    margin-bottom:12px;
+    animation:bob 2.2s ease-in-out infinite;
+  }
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  @media (prefers-reduced-motion:reduce){.hero-badge{animation:none}}
+  .hero-badge svg{width:54px;height:54px}
+  h1{
+    margin:0;font-size:clamp(32px,8.5vw,44px);line-height:1.05;font-weight:900;letter-spacing:-.01em;
+    color:#fff;
+  }
+  h1 .gold{color:var(--ki)}
+  .tagline{margin:12px 0 0;color:var(--muted);font-size:16px;line-height:1.5;max-width:350px}
+  .btn{
+    flex:0 0 auto;
+    margin-top:24px;
+    min-height:58px;padding:0 44px;
+    border:none;border-radius:999px;cursor:pointer;
+    font:inherit;font-size:19px;font-weight:900;letter-spacing:.01em;
+    color:#2b1503;
+    background:linear-gradient(180deg,#ffc46b,var(--ki));
+    box-shadow:0 14px 34px rgba(255,154,46,.32), inset 0 1px 0 rgba(255,255,255,.65);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover{transform:translateY(-2px)}
+  .btn:active{transform:scale(.96)}
+  .btn:focus-visible,.icon-btn:focus-visible{outline:3px solid rgba(255,196,107,.85);outline-offset:2px}
+  .controls-note{margin-top:16px;font-size:13.5px;color:var(--muted);line-height:1.5}
+  kbd{
+    font:inherit;font-size:12px;font-weight:700;color:#e8f0fd;
+    background:rgba(148,184,235,.16);border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:6px;padding:1px 7px;
+  }
+
+  .btn-secondary{
+    background:rgba(148,184,235,.16);color:#e8f0fd;box-shadow:none;
+    border:1px solid var(--line);
+  }
+  .overlay{touch-action:pan-y}
+
+  /* ---------- Benutzer-Auswahl ---------- */
+  .user-select{width:min(430px,100%);margin-top:20px}
+  .user-select-label{
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);font-weight:800;margin-bottom:9px;
+  }
+  .user-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .user-btn{
+    position:relative;min-height:58px;padding:9px 6px 8px;border-radius:16px;cursor:pointer;
+    border:1px solid var(--line);background:rgba(10,27,52,.66);color:var(--text);
+    font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    transition:transform .12s ease, background .12s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  .user-btn:active{transform:scale(.96)}
+  .user-btn:focus-visible{outline:3px solid rgba(255,196,107,.85);outline-offset:2px}
+  .user-name{font-size:17px;font-weight:900;line-height:1.1}
+  .user-best{font-size:11.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+  .user-btn.active{
+    background:linear-gradient(180deg,rgba(255,196,107,.32),rgba(255,154,46,.2));
+    border-color:rgba(255,196,107,.95);
+    box-shadow:0 8px 24px rgba(255,154,46,.28), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .user-btn.active .user-name{color:#ffe2ae}
+  .user-btn.active .user-best{color:#ffd9a8}
+  .user-btn.active::after{
+    content:"\2713";position:absolute;top:5px;right:8px;
+    font-size:13px;font-weight:900;color:var(--ki);
+  }
+
+  /* ---------- Verwandlungs-Legende als Dropdown (Startbildschirm) ----------
+     Standardmäßig zugeklappt; Antippen von „Verwandlungen“ klappt
+     die neun Stufen auf bzw. wieder zu. */
+  .ladder{width:min(450px,100%);margin-top:24px}
+  .ladder-summary{
+    display:flex;align-items:center;gap:10px;min-height:52px;
+    padding:0 16px;cursor:pointer;list-style:none;
+    background:rgba(10,27,52,.66);border:1px solid var(--line);
+    border-radius:16px;color:#fff;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .ladder-summary::-webkit-details-marker{display:none}
+  .ladder-summary:active{transform:scale(.99)}
+  .ladder-summary:focus-visible{outline:3px solid rgba(255,196,107,.85);outline-offset:2px}
+  .ladder-title{font-size:19px;font-weight:900}
+  .ladder-hint{margin-left:auto;font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .ladder-chevron{
+    width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--muted);
+    stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;
+    transition:transform .2s ease;
+  }
+  .ladder[open] .ladder-chevron{transform:rotate(180deg)}
+  .ladder[open] .ladder-summary{border-color:rgba(255,196,107,.7)}
+  .ladder-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+  .ladder-chip{
+    background:rgba(10,27,52,.66);border:1px solid var(--line);
+    border-radius:14px;padding:8px 6px 7px;min-width:0;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+  }
+  .ladder-dot{
+    width:14px;height:14px;border-radius:50%;flex:0 0 auto;
+    box-shadow:0 0 10px rgba(255,255,255,.25), inset 0 1px 2px rgba(255,255,255,.6);
+  }
+  .ladder-pts{font-size:13px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;line-height:1.15}
+  .ladder-name{font-size:11px;font-weight:700;color:var(--muted);line-height:1.2;text-align:center}
+  @media (max-width:380px){
+    .ladder-grid{gap:6px}
+    .ladder-chip{padding:7px 3px 6px;border-radius:12px}
+    .ladder-name{font-size:10px}
+    .ladder-pts{font-size:12px}
+  }
+
+  /* ---------- Highscore-Tabellen ---------- */
+  .highscores{width:min(450px,100%);margin-top:24px}
+  .highscores-head{
+    display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    margin-bottom:9px;padding:0 2px;
+  }
+  .highscores-head h2{margin:0;font-size:19px;font-weight:900;color:#fff}
+  .highscores-head span{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .hs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .hs-col{
+    background:rgba(10,27,52,.66);border:1px solid var(--line);
+    border-radius:16px;padding:9px 7px 7px;min-width:0;
+  }
+  .hs-col.active{
+    border-color:rgba(255,196,107,.9);
+    background:linear-gradient(180deg,rgba(255,154,46,.16),rgba(10,27,52,.66) 55%);
+    box-shadow:0 8px 24px rgba(255,154,46,.16);
+  }
+  .hs-col table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .hs-col caption{
+    font-size:15px;font-weight:900;color:#fff;padding:1px 0 7px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .hs-col.active caption{color:#ffe2ae}
+  .hs-col th,.hs-col td{padding:2.5px 3px;font-size:13.5px;line-height:1.3}
+  .hs-col th{width:24px;text-align:left;color:var(--muted);font-weight:700}
+  .hs-col td{text-align:right;color:#e8f0fd;font-weight:700;white-space:nowrap}
+  .hs-col tr.top1 th,.hs-col tr.top1 td{color:var(--gold-2);font-weight:900}
+  .hs-col tr.empty td{color:rgba(169,189,221,.55);font-weight:600}
+  .hs-col tr.new-entry th,.hs-col tr.new-entry td{
+    background:rgba(255,154,46,.34);color:#fff;font-weight:900;
+  }
+  .hs-col tr.new-entry th{border-radius:7px 0 0 7px}
+  .hs-col tr.new-entry td{border-radius:0 7px 7px 0}
+  @media (max-width:380px){
+    .user-name{font-size:15.5px}
+    .user-best{font-size:10.5px}
+    .hs-grid{gap:6px}
+    .hs-col{padding:8px 4px 6px;border-radius:13px}
+    .hs-col caption{font-size:13.5px}
+    .hs-col th,.hs-col td{font-size:12.5px;padding:2.5px 2px}
+    .hs-col th{width:20px}
+  }
+  .over-actions{
+    display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:min(450px,100%);
+  }
+  .over-actions .btn{margin-top:20px;padding:0 26px}
+  .over-actions .btn-secondary{padding:0 20px}
+
+  .final-score{font-size:clamp(52px,15vw,70px);font-weight:900;line-height:1;color:#fff;font-variant-numeric:tabular-nums;margin-top:6px}
+  .final-label{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .record-line{margin-top:14px;font-size:16px;color:var(--muted)}
+  .record-line b{color:var(--gold-2);font-variant-numeric:tabular-nums}
+  .new-record{
+    margin-top:16px;display:none;
+    background:rgba(255,154,46,.16);border:1px solid rgba(255,154,46,.55);
+    color:#ffd9a8;font-weight:900;font-size:15px;
+    padding:8px 18px;border-radius:999px;
+  }
+  .new-record.show{display:block;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .stats-row{display:flex;gap:10px;margin-top:22px}
+  .stat{
+    background:rgba(10,27,52,.66);border:1px solid var(--line);border-radius:14px;
+    padding:10px 16px;min-width:96px;
+  }
+  .stat .v{font-size:20px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+  .stat .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:2px}
+  @media (max-height:840px){
+    .hero-badge{width:62px;height:62px;margin-bottom:10px}
+    .hero-badge svg{width:46px;height:46px}
+    h1{font-size:clamp(30px,8.4vw,40px)}
+    .tagline{margin-top:8px;font-size:14.5px}
+    .btn{margin-top:16px;min-height:52px;font-size:17px}
+    .controls-note{margin-top:11px;font-size:12.5px}
+    .overlay{padding-top:16px}
+    .user-select{margin-top:14px}
+    .highscores{margin-top:18px}
+    .stats-row{margin-top:16px}
+  }
+  @media (max-height:680px){
+    .hero-badge{display:none}
+    .controls-note{display:none}
+  }
+
+  /* Hinweis zur gemeinsamen Speicherung (Laden/Speichern/Fehler) */
+  .sync-note{
+    display:none;width:min(450px,100%);margin-top:10px;
+    font-size:13px;line-height:1.45;color:#ffd9a8;font-weight:600;
+  }
+  .sync-note.show{display:block}
