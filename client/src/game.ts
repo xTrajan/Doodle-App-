@@ -901,6 +901,12 @@ export function initGame(deps: GameDeps): () => void {
   var rowsSinceFlight = 99; // cooldown counter for cloud/dragon items
   var ascent, maxAscent, bonus, starCount;
   var boss = null, bossOrbs = [], nextBossAt = 250;
+  var bossProfiles = [
+    {name:"Piccolo Daimao", skin:"#70bd58", dark:"#286c43", trim:"#a66ad4", eye:"#f8e5a1"},
+    {name:"Freezer", skin:"#f3e8fa", dark:"#a58abb", trim:"#9140b9", eye:"#ee5269"},
+    {name:"Cell", skin:"#8acb4b", dark:"#234f3d", trim:"#e1b969", eye:"#e94f79"},
+    {name:"Jiren", skin:"#b0a7b0", dark:"#615864", trim:"#d63842", eye:"#1e1821"}
+  ];
   var combo = 0, comboTime = 0;
   var comboEl = document.createElement("div");
   comboEl.className = "combo-indicator";
@@ -922,10 +928,11 @@ export function initGame(deps: GameDeps): () => void {
   }
   function updateBoss(dt){
     if (!boss && Math.floor(maxAscent / 10) >= nextBossAt) {
-      var hp = 6 + Math.min(4, Math.floor(nextBossAt / 600));
-      boss = { x:W / 2, y:H * .26, hp:hp, maxHp:hp, age:0, attack:85 };
+      var kind = Math.floor((nextBossAt - 250) / 450) % bossProfiles.length;
+      var hp = 3 + Math.min(2, Math.floor((nextBossAt - 250) / 900));
+      boss = { x:W / 2, y:H * .26, hp:hp, maxHp:hp, kind:kind, age:0, attack:85 };
       nextBossAt += 450;
-      toast("Boss erscheint! Triff seinen Kern.");
+      toast(bossProfiles[kind].name + " erscheint!");
     }
     if (boss) {
       boss.age += dt;
@@ -967,17 +974,49 @@ export function initGame(deps: GameDeps): () => void {
       ctx.fillStyle = "#ffe4ee"; ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, Math.PI * 2); ctx.fill();
     }
     if (boss) {
+      var p = bossProfiles[boss.kind];
       ctx.translate(boss.x, boss.y);
-      ctx.shadowColor = "#fa5f92"; ctx.shadowBlur = 18;
-      ctx.fillStyle = "#39244e"; ctx.strokeStyle = "#ff8ab2"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(-31,-12); ctx.lineTo(-18,-28); ctx.lineTo(18,-28);
-      ctx.lineTo(31,-12); ctx.lineTo(24,16); ctx.lineTo(0,27); ctx.lineTo(-24,16); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#ffd1e1"; ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill();
+      function shape(points, fill, stroke) {
+        ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+        for (var j = 1; j < points.length; j++) ctx.lineTo(points[j][0], points[j][1]);
+        ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+      }
+      function oval(x,y,rx,ry,color) {
+        ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fill();
+      }
+      ctx.shadowColor = p.trim; ctx.shadowBlur = 12;
+      shape([[-31,18],[-23,0],[23,0],[31,18],[17,25],[-17,25]], p.trim, p.dark);
+      oval(0,-5,19,23,p.skin);
       ctx.shadowBlur = 0;
+      if (boss.kind === 0) {
+        shape([[-15,-17],[-23,-33],[-14,-28],[-8,-18]],p.skin,p.dark);
+        shape([[15,-17],[23,-33],[14,-28],[8,-18]],p.skin,p.dark);
+        oval(-9,-25,3,3,p.dark); oval(9,-25,3,3,p.dark);
+        shape([[-20,4],[-28,-5],[-25,12],[-12,16]],p.skin,p.dark);
+        shape([[20,4],[28,-5],[25,12],[12,16]],p.skin,p.dark);
+      } else if (boss.kind === 1) {
+        oval(0,-22,13,9,p.trim);
+        shape([[-17,-15],[-25,-24],[-20,-7]],p.skin,p.dark);
+        shape([[17,-15],[25,-24],[20,-7]],p.skin,p.dark);
+      } else if (boss.kind === 2) {
+        shape([[-18,-14],[-22,-34],[-9,-25],[0,-30],[9,-25],[22,-34],[18,-14]],p.dark,p.skin);
+        oval(0,-20,5,4,p.trim);
+        oval(-22,8,3,3,p.dark); oval(22,8,3,3,p.dark);
+      } else {
+        oval(-19,-5,4,7,p.skin); oval(19,-5,4,7,p.skin);
+        shape([[-24,4],[-9,15],[0,21],[-15,20]],"#292431");
+        shape([[24,4],[9,15],[0,21],[15,20]],"#292431");
+      }
+      shape([[-15,-10],[-3,-6],[-5,-2],[-13,-4]],p.eye,p.dark);
+      shape([[15,-10],[3,-6],[5,-2],[13,-4]],p.eye,p.dark);
+      oval(-8,-5,2,2,p.dark); oval(8,-5,2,2,p.dark);
+      ctx.strokeStyle = p.dark; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-6,8); ctx.lineTo(0,10); ctx.lineTo(6,8); ctx.stroke();
       ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
-      ctx.fillText("BOSS · " + boss.hp + "/" + boss.maxHp, 0, -38);
-      ctx.fillStyle = "#381d39"; ctx.fillRect(-34, -34, 68, 5);
-      ctx.fillStyle = "#ff679f"; ctx.fillRect(-34, -34, 68 * boss.hp / boss.maxHp, 5);
+      ctx.fillText(p.name + " · " + boss.hp + "/" + boss.maxHp, 0, -42);
+      ctx.fillStyle = "#381d39"; ctx.fillRect(-34, -37, 68, 5);
+      ctx.fillStyle = p.trim; ctx.fillRect(-34, -37, 68 * boss.hp / boss.maxHp, 5);
     }
     ctx.restore();
   }
