@@ -10,6 +10,7 @@
 
 import { ZONES, zoneIndexFor, makeBackground, createZoneRenderer } from "./zones";
 import { createRenderer } from "./draw";
+import { retainInPlace } from "./frame-utils";
 
 export interface ScoreEntry {
   id: number;
@@ -42,12 +43,17 @@ export function initGame(deps: GameDeps): () => void {
   var ssjBannerEl = document.getElementById("ssjBanner");
   var ssjTitleEl = document.getElementById("ssjTitle");
   var ssjSubEl = document.getElementById("ssjSub");
+  var bossBannerEl = document.getElementById("bossBanner");
+  var bossTitleEl = document.getElementById("bossTitle");
+  var bossSubEl = document.getElementById("bossSub");
   var hintEl = document.getElementById("hint");
   var fireBtnEl = document.getElementById("fireBtn");
   var startScreen = document.getElementById("startScreen");
   var pauseScreen = document.getElementById("pauseScreen");
   var overScreen = document.getElementById("overScreen");
 
+  var nextFormLabelEl = document.getElementById("nextFormLabel");
+  var formProgressEl = document.getElementById("formProgress");
   var zoneLineEl = document.getElementById("zoneLine");
   var zoneBannerEl = document.getElementById("zoneBanner");
   var zoneTitleEl = document.getElementById("zoneTitle");
@@ -206,13 +212,30 @@ export function initGame(deps: GameDeps): () => void {
   refreshScores();
 
   var W = 400, H = 700, DPR = 1;
+  /* Position des Spielfelds zwischenspeichern, statt sie bei
+     jedem Pointer-Event neu zu messen (erzwingt sonst Layout-
+     Arbeit mitten in der Steuerung). Verworfen wird der Cache
+     bei Scrollen, Resize und zu Beginn jeder Geste — die
+     Fingerposition bleibt also exakt wie bisher. */
+  var gameRect = null;
+  var needsRedraw = true;
+  function getGameRect(){
+    if (!gameRect) gameRect = gameEl.getBoundingClientRect();
+    return gameRect;
+  }
+  window.addEventListener("scroll", function(){ gameRect = null; },
+    { capture: true, passive: true, signal: abort.signal });
   function resize(){
-    var r = gameEl.getBoundingClientRect();
-    W = Math.max(300, r.width); H = Math.max(420, r.height);
+    gameRect = gameEl.getBoundingClientRect();
+    W = Math.max(300, gameRect.width); H = Math.max(420, gameRect.height);
     DPR = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var width = Math.round(W * DPR), height = Math.round(H * DPR);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      needsRedraw = true;
+    }
   }
   listen(window, "resize", resize);
   resize();
@@ -602,6 +625,52 @@ export function initGame(deps: GameDeps): () => void {
       subBoom(0, 0.08, 0.3, 150);
       crackle(0, 0.14, 6, 0.04);
     },
+    // Boss erscheint: tiefes Warn-Grollen mit zwei dunklen
+    // Alarm-Toenen und Energie-Druck
+    bossWarn: function(){
+      subBoom(0, 0.2, 0.9, 130);
+      [0, 0.34].forEach(function(d){
+        tone({ type: "sawtooth", f0: 110, f1: 73, dur: 0.32, vol: 0.11, delay: d,
+          attack: 0.02, sustain: true, dest: driveGain,
+          am: { rate: 21, depth: 0.4 },
+          filter: { type: "bandpass", f0: 520, f1: 380, q: 2.2 } });
+        tone({ type: "sawtooth", f0: 220, f1: 147, dur: 0.32, vol: 0.045, delay: d,
+          attack: 0.02, sustain: true, dest: driveGain,
+          filter: { type: "bandpass", f0: 1040, f1: 760, q: 2.4 } });
+      });
+      whoosh(0.05, 0.8, 0.07, 300, 1500, 1.1);
+      crackle(0.1, 0.6, 10, 0.04);
+    },
+    // Boss schiesst: dunkleres, boeseres Energie-Pew als
+    // der eigene Schuss, abwaerts gerichtet
+    bossShoot: function(){
+      tone({ type: "sawtooth", f0: 760, f1: 150, dur: 0.3, vol: 0.062,
+        vib: { rate: 29, depth: 34 }, dest: driveGain,
+        filter: { type: "lowpass", f0: 2600, f1: 420, q: 1.6 } });
+      tone({ type: "sine", f0: 380, f1: 95, dur: 0.3, vol: 0.055 });
+      whoosh(0, 0.26, 0.05, 2200, 500, 1.1);
+      crackle(0, 0.14, 4, 0.03);
+    },
+    // Ki-Treffer am Boss: knackige kleine Explosion
+    bossHit: function(){
+      subBoom(0, 0.13, 0.4, 210);
+      noise({ dur: 0.3, vol: 0.11, filterType: "lowpass", f0: 3000, f1: 160, attack: 0.004 });
+      tone({ type: "square", f0: 820, f1: 130, dur: 0.16, vol: 0.03,
+        filter: { type: "lowpass", f0: 2200, f1: 500 } });
+      crackle(0.01, 0.25, 7, 0.045);
+    },
+    // Boss besiegt: gewaltige Explosion mit Sub-Druck,
+    // Splittern und Glitzer-Ausklang
+    bossDown: function(){
+      subBoom(0, 0.3, 1.25, 190);
+      subBoom(0.16, 0.2, 0.9, 120);
+      noise({ dur: 1.0, vol: 0.2, filterType: "lowpass", f0: 4200, f1: 80, attack: 0.004 });
+      whoosh(0.03, 0.8, 0.1, 2800, 300, 1.0);
+      crackle(0.02, 0.85, 22, 0.065);
+      [1046.5, 1318.5, 1568, 2093].forEach(function(f, i){
+        tone({ type: "sine", f0: f, dur: 0.8, vol: 0.036, delay: 0.35 + i * 0.1 });
+      });
+    },
     // Game Over: dramatisch abfallend, dann Aufprall
     fall: function(){
       tone({ type: "sawtooth", f0: 620, f1: 98, dur: 1.15, vol: 0.055, attack: 0.03, sustain: true,
@@ -890,6 +959,29 @@ export function initGame(deps: GameDeps): () => void {
   var ascent, maxAscent, bonus, starCount;
   var lastMilestone, time = 0, shake = 0;
   var shootCooldown = 0;    // frames until the next ki blast may fire
+  /* ---------------- Bosskämpfe ----------------
+     Alle 500 Punkte erscheint ein Boss oben im Bild
+     (abwechselnd Freezer, Cell, Majin Buu — eigene
+     Zeichnungen in draw.ts). Er schwebt seitlich hin und
+     her und schiesst Energie-Kugeln nach unten, denen man
+     ausweichen muss; besiegt wird er mit mehreren
+     Ki-Treffern (Lebensbalken über ihm). Die Plattformen
+     laufen unverändert weiter — die garantierte Kette
+     bleibt auch im Bosskampf immer erreichbar, Steuerung
+     und Ki-Knopf sind exakt wie sonst. Nach dem Sieg gibt
+     es Bonus-Punkte, und der nächste Boss kommt erst
+     wieder 500 Punkte später. */
+  var BOSS_STEP = 500;
+  var BOSS_KINDS = [
+    { kind: "freezer", name: "Freezer", color: "#c86bff", rgb: "200,107,255", ball: "#ff4fd8" },
+    { kind: "cell", name: "Cell", color: "#7fe06a", rgb: "127,224,106", ball: "#b6ff4f" },
+    { kind: "buu", name: "Majin Buu", color: "#ff8fb8", rgb: "255,143,184", ball: "#ff5f8f" }
+  ];
+  var boss = null;          // aktiver Boss oder null
+  var bossShots = [];       // Energie-Kugeln des Bosses
+  var bossCount = 0;        // wie viele Bosse schon erschienen sind
+  var nextBossAt = BOSS_STEP; // Punktestand für den nächsten Boss
+  var bossBannerTimer = null;
   var keys = { left:false, right:false };
   /* Steering and shooting are fully separate inputs (see the
      Input section): `pointer` is the steering target, fed
@@ -999,8 +1091,9 @@ export function initGame(deps: GameDeps): () => void {
     }
 
     /* Enemies keep clear of the guaranteed landing spots so
-       they can never block the only way up. */
-    if (ascent > 1400 && Math.random() < 0.05 + d * 0.045) {
+       they can never block the only way up. During a boss
+       fight no new ones spawn — the boss is challenge enough. */
+    if (!boss && ascent > 1400 && Math.random() < 0.05 + d * 0.045) {
       for (var tries = 0; tries < 8; tries++) {
         var ex = rand(46, W - 46);
         if (wrapDist(ex, center) >= 118 && wrapDist(ex, prevCenter) >= 118) {
@@ -1026,6 +1119,10 @@ export function initGame(deps: GameDeps): () => void {
     scoreSaved = false;
     lastMilestone = 0; shake = 0; rowsSinceFlight = 8;
     stage = 0; transformFx = 0; // back to the normal form
+    boss = null; bossShots = []; bossCount = 0;
+    nextBossAt = BOSS_STEP; // erster Boss bei 500 Punkten
+    clearTimeout(bossBannerTimer);
+    bossBannerEl.classList.remove("show");
     currentZone = 0; // Reise beginnt wieder in West City
     clearTimeout(ssjBannerTimer);
     ssjBannerEl.classList.remove("show");
@@ -1040,6 +1137,10 @@ export function initGame(deps: GameDeps): () => void {
     updateHud();
   }
 
+  /* Zuletzt ins HUD geschriebene Werte: updateHud() läuft jeden
+     Frame, schreibt aber nur noch ins DOM, wenn sich Punkte,
+     Spieler oder Rekord wirklich geändert haben. */
+  var lastHudScore = null, lastHudUser = null, lastHudBest = null, lastNextForm = null;
   var bg = makeBackground(rand); // Sterne und Wolken (zones.ts)
   bgStars = bg.bgStars;
   clouds = bg.clouds;
@@ -1047,9 +1148,30 @@ export function initGame(deps: GameDeps): () => void {
 
   function score(){ return Math.floor(maxAscent / 10) + bonus; }
   function updateHud(){
-    scoreEl.textContent = fmt(score());
-    bestLineEl.textContent = activeUser + " \u00b7 Rekord: " + fmt(Math.max(bestFor(activeUser), score()));
-    var zi = zoneIndexFor(score());
+    var current = score();
+    var best = Math.max(bestFor(activeUser), current);
+    if (current !== lastHudScore || activeUser !== lastHudUser || best !== lastHudBest) {
+      scoreEl.textContent = fmt(current);
+      bestLineEl.textContent = activeUser + " \u00b7 Rekord: " + fmt(best);
+      /* Verwandlungs-Fortschritt: nächste Form und Balken bis
+         zur nächsten 200er-Schwelle, in deren Aura-Farbe. */
+      var nextForm = Math.floor(current / FORM_STEP) + 1;
+      if (formProgressEl && nextFormLabelEl) {
+        var complete = nextForm >= FORMS.length;
+        formProgressEl.max = FORM_STEP;
+        formProgressEl.value = complete ? FORM_STEP : current % FORM_STEP;
+        if (nextForm !== lastNextForm) {
+          lastNextForm = nextForm;
+          nextFormLabelEl.textContent = complete
+            ? "Alle Formen erreicht"
+            : "N\u00e4chste Form: " + FORMS[nextForm].name;
+          gameEl.style.setProperty("--next-form",
+            FORMS[Math.min(nextForm, FORMS.length - 1)].color);
+        }
+      }
+      lastHudScore = current; lastHudUser = activeUser; lastHudBest = best;
+    }
+    var zi = zoneIndexFor(current);
     var label = "Stufe " + (zi + 1) + " \u00b7 " + ZONES[zi].name;
     if (label !== lastZoneLabel) {
       lastZoneLabel = label;
@@ -1127,6 +1249,139 @@ export function initGame(deps: GameDeps): () => void {
     burst(player.x, player.y - 38, form().color, 7, 1.8);
   }
 
+  /* Boss-Banner zeigen (Erscheinen und Sieg), in der Farbe
+     des Bosses bzw. in Gold beim Sieg. */
+  function showBossBanner(title, sub, color, rgb){
+    gameEl.style.setProperty("--boss", color);
+    gameEl.style.setProperty("--boss-rgb", rgb);
+    bossTitleEl.textContent = title;
+    bossSubEl.textContent = sub;
+    bossBannerEl.classList.add("show");
+    clearTimeout(bossBannerTimer);
+    bossBannerTimer = setTimeout(function(){
+      bossBannerEl.classList.remove("show");
+    }, 2300);
+  }
+
+  /* Nächster Boss schwebt von oben ins Bild. Jeder weitere
+     Boss hält mehr Treffer aus, bewegt sich etwas schneller
+     und schiesst öfter (später auch Fächer aus 2-3 Kugeln). */
+  function spawnBoss(){
+    var def = BOSS_KINDS[bossCount % BOSS_KINDS.length];
+    var level = bossCount;
+    bossCount++;
+    var hp = Math.min(15, 7 + level * 2);
+    boss = {
+      kind: def.kind, name: def.name, color: def.color, rgb: def.rgb,
+      ball: def.ball, level: level,
+      x: W / 2, y: -80, hoverY: clamp(H * 0.245, 118, 186), r: 37,
+      hp: hp, maxHp: hp,
+      t: 0, enter: 0, phase: rand(0, 6.28),
+      shootTimer: 165, charge: 0, flash: 0, wobble: 0
+    };
+    shake = Math.max(shake, 5);
+    sfx.bossWarn();
+    showBossBanner("BOSS!",
+      def.name + " stellt sich dir in den Weg \u2013 triff ihn mit Ki-Kugeln!",
+      def.color, def.rgb);
+  }
+
+  /* Boss besiegt: grosse Explosion, Bonus-Punkte, seine
+     fliegenden Kugeln verschwinden mit ihm (faire Belohnung),
+     nächster Boss erst wieder 500 Punkte später. */
+  function defeatBoss(){
+    var pts = 150 + boss.level * 50;
+    bonus += pts;
+    burst(boss.x, boss.y, boss.color, 42, 5);
+    burst(boss.x, boss.y, "#ffffff", 24, 3.6);
+    burst(boss.x, boss.y, boss.ball, 26, 4.4);
+    burst(boss.x, boss.y, "#ffb03a", 20, 3);
+    shake = Math.max(shake, 9);
+    sfx.bossDown();
+    showBossBanner("BOSS BESIEGT!",
+      boss.name + " ist erledigt \u00b7 +" + pts + " Punkte",
+      "#ffc46b", "255,196,107");
+    boss = null;
+    bossShots = [];
+    nextBossAt = score() + BOSS_STEP;
+    updateHud();
+  }
+
+  /* Boss-Bewegung und seine Energie-Kugeln. Der Boss hängt
+     am Bildschirm (nicht an der Welt), die Kamera und die
+     Plattform-Kette laufen darunter normal weiter. Seine
+     Kugeln sind angekündigt: Kurz vor dem Schuss lädt er
+     eine leuchtende Kugel vor sich auf. */
+  function updateBoss(dt){
+    if (!boss) {
+      if (score() >= nextBossAt) spawnBoss();
+      return;
+    }
+    boss.t += dt;
+    if (boss.flash > 0) boss.flash = Math.max(0, boss.flash - 0.09 * dt);
+    if (boss.wobble > 0) boss.wobble = Math.max(0, boss.wobble - 0.07 * dt);
+    if (boss.enter < 1) boss.enter = Math.min(1, boss.enter + dt / 55);
+    var ease = 1 - Math.pow(1 - boss.enter, 3);
+    var sweep = Math.max(40, W / 2 - 88);
+    boss.x = W / 2 + Math.sin(boss.t * (0.0105 + boss.level * 0.0012) + boss.phase) * sweep;
+    boss.y = -80 + (boss.hoverY + Math.sin(boss.t * 0.045 + boss.phase) * 7 + 80) * ease;
+
+    if (boss.enter >= 1) {
+      boss.shootTimer -= dt;
+      boss.charge = boss.shootTimer < 28
+        ? clamp(1 - boss.shootTimer / 28, 0, 1) : 0;
+      if (boss.shootTimer <= 0) {
+        var interval = Math.max(80, 134 - boss.level * 10);
+        boss.shootTimer = interval * rand(0.88, 1.14);
+        boss.charge = 0;
+        var count = boss.level >= 4 ? 3 : (boss.level >= 2 ? 2 : 1);
+        var aim = clamp((player.x - boss.x) * 0.0058, -1.15, 1.15);
+        for (var bi = 0; bi < count; bi++) {
+          var spread = count === 1 ? 0 : (bi - (count - 1) / 2) * 1.05;
+          bossShots.push({
+            x: boss.x, y: boss.y + 34,
+            vx: aim + spread,
+            vy: 3.9 + Math.min(1.1, boss.level * 0.16),
+            r: 11, color: boss.ball, rgb: boss.rgb, phase: rand(0, 6.28)
+          });
+        }
+        sfx.bossShoot();
+        burst(boss.x, boss.y + 30, boss.ball, 8, 2);
+      }
+    }
+
+    /* Boss-Kugeln fliegen nach unten; wer getroffen wird,
+       stürzt ab wie bei einem Gegner. Auf Wolke/Drache ist
+       man wie sonst auch sicher. */
+    for (var bs = bossShots.length - 1; bs >= 0; bs--) {
+      var ball = bossShots[bs];
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      if (Math.random() < 0.8 * dt) {
+        particles.push({
+          x: ball.x + rand(-3, 3), y: ball.y - ball.r * 0.9,
+          vx: rand(-0.3, 0.3), vy: rand(-2.2, -1.1),
+          life: 1, decay: rand(0.05, 0.09), r: ball.r * rand(0.3, 0.5),
+          color: ball.color
+        });
+      }
+      if (ball.y > H + 44 || ball.x < -44 || ball.x > W + 44) {
+        bossShots.splice(bs, 1);
+        continue;
+      }
+      if (!player.flight) {
+        var bdx = player.x - ball.x, bdy = player.y - ball.y;
+        var br = player.r + ball.r - 9;
+        if (bdx * bdx + bdy * bdy < br * br) {
+          burst(player.x, player.y, ball.color, 26, 4);
+          shake = 8;
+          gameOver();
+          return;
+        }
+      }
+    }
+  }
+
   function trail(x, y, color, r, vy){
     particles.push({
       x: x + rand(-8, 8), y: y, vx: rand(-0.5, 0.5), vy: vy + rand(0, 1),
@@ -1174,6 +1429,10 @@ export function initGame(deps: GameDeps): () => void {
     clearInput();
     player.flight = null;
     shots = [];
+    boss = null;
+    bossShots = [];
+    clearTimeout(bossBannerTimer);
+    bossBannerEl.classList.remove("show");
     clearTimeout(ssjBannerTimer);
     ssjBannerEl.classList.remove("show");
     clearTimeout(zoneBannerTimer);
@@ -1293,7 +1552,7 @@ export function initGame(deps: GameDeps): () => void {
      immer auf, egal in welchem Zustand — keine Eingabe bleibt
      hängen oder geht verloren. */
   function pointerPos(e){
-    var r = gameEl.getBoundingClientRect();
+    var r = getGameRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   /* Jüngste Position aus den zusammengefassten Move-Events:
@@ -1345,6 +1604,7 @@ export function initGame(deps: GameDeps): () => void {
     if (state !== "playing") return;
     if (e.target && e.target.closest && e.target.closest("button")) return;
     e.preventDefault();
+    gameRect = null; // frische Position zu Beginn jeder Geste
     var pos = pointerPos(e);
     if (e.pointerType === "mouse") {
       pointer.active = true;
@@ -1387,7 +1647,7 @@ export function initGame(deps: GameDeps): () => void {
     if (e.pointerType === "mouse") {
       // Klick außerhalb losgelassen: Hover-Steuerung nicht
       // mit veralteter Position weiterlaufen lassen.
-      var r = gameEl.getBoundingClientRect();
+      var r = getGameRect();
       if (e.clientX < r.left || e.clientX > r.right ||
           e.clientY < r.top || e.clientY > r.bottom) {
         pointer.active = false;
@@ -1454,6 +1714,13 @@ export function initGame(deps: GameDeps): () => void {
     clearInput();
     pauseGame();
   });
+
+  /* Aufräum-Regeln für retainInPlace (einmal definiert, statt
+     jeden Frame neue Funktionen zu erzeugen). */
+  function keepPlatform(p){ return p.y < H + 90; }
+  function keepStar(s){ return !s.taken && s.y < H + 60; }
+  function keepItem(i){ return !i.taken && i.y < H + 70; }
+  function keepEnemy(e){ return e.y < H + 80 && !(e.dead && e.squash <= 0); }
 
   /* ---------------- Update ---------------- */
   function update(dt){
@@ -1670,6 +1937,25 @@ export function initGame(deps: GameDeps): () => void {
           // piercing orb keeps flying through
         }
       }
+      /* Ki-Treffer am Boss: Jeder Treffer zählt einen Punkt
+         Leben, die Kugel zerplatzt am Boss (auch durch-
+         schlagende), mit Blitz, Wackeln und Sound. */
+      if (!burstShot && boss && boss.enter > 0.5) {
+        var kx = shot.x - boss.x, ky = shot.y - boss.y;
+        var kr = shot.r + boss.r - 3;
+        if (kx * kx + ky * ky < kr * kr) {
+          burstShot = true;
+          boss.hp--;
+          boss.flash = 1;
+          boss.wobble = 1;
+          shake = Math.max(shake, 3);
+          burst(shot.x, shot.y, boss.color, 16, 3.4);
+          burst(shot.x, shot.y, FORMS[shot.form].color, 10, 2.6);
+          burst(shot.x, shot.y, "#ffffff", 6, 2);
+          if (boss.hp <= 0) defeatBoss();
+          else sfx.bossHit();
+        }
+      }
       if (burstShot) shots.splice(sh, 1);
     }
 
@@ -1711,6 +1997,12 @@ export function initGame(deps: GameDeps): () => void {
       }
     }
 
+    /* Bosskampf: Boss erscheint alle 500 Punkte, schwebt
+       oben, schiesst Energie-Kugeln; Plattformen, Kamera
+       und Steuerung laufen darunter unverändert weiter. */
+    updateBoss(dt);
+    if (state !== "playing") return; // Boss-Kugel hat getroffen
+
     /* camera: keep the player below 42% of the screen height */
     var threshold = H * 0.42;
     if (player.y < threshold) {
@@ -1729,20 +2021,21 @@ export function initGame(deps: GameDeps): () => void {
       var mile = Math.floor(score() / 500);
       if (mile > lastMilestone && mile > 0) {
         lastMilestone = mile;
-        // when a transformation banner shows at the same score,
-        // it takes this slot instead of the milestone toast
-        if ((mile * 500) % FORM_STEP !== 0) {
+        // when a transformation or boss banner shows at the
+        // same score, it takes this slot instead of the toast
+        if ((mile * 500) % FORM_STEP !== 0 && !boss && score() < nextBossAt) {
           toast((mile * 500).toLocaleString("de-DE") + " Punkte \u2013 weiter so!");
         }
       }
     }
 
-    /* extend the guaranteed chain at the top, clean up below */
+    /* extend the guaranteed chain at the top, clean up below
+       (retainInPlace statt filter: keine neuen Arrays pro Frame) */
     while (anchor.y > -90) spawnAbove();
-    platforms = platforms.filter(function(p){ return p.y < H + 90; });
-    stars = stars.filter(function(s2){ return !s2.taken && s2.y < H + 60; });
-    items = items.filter(function(i3){ return !i3.taken && i3.y < H + 70; });
-    enemies = enemies.filter(function(e3){ return e3.y < H + 80 && !(e3.dead && e3.squash <= 0); });
+    retainInPlace(platforms, keepPlatform);
+    retainInPlace(stars, keepStar);
+    retainInPlace(items, keepItem);
+    retainInPlace(enemies, keepEnemy);
 
     /* Verwandlungs-Leiter: alle 200 Punkte die naechste Form,
        Ultra Instinkt (Stufe 9) ist die letzte. */
@@ -1768,11 +2061,12 @@ export function initGame(deps: GameDeps): () => void {
   var renderer = createRenderer();
   function draw(){
     renderer.draw({
-      ctx: ctx, H: H, time: time, player: player, state: state,
+      ctx: ctx, W: W, H: H, time: time, player: player, state: state,
       transformFx: transformFx, form: form, FORMS: FORMS,
       rand: rand, clamp: clamp, shake: shake,
       platforms: platforms, stars: stars, items: items,
       enemies: enemies, shots: shots, particles: particles,
+      boss: boss, bossShots: bossShots,
       drawBackground: function(){
         zoneRenderer.drawBackground({
           ctx: ctx, W: W, H: H, ascent: ascent, time: time,
@@ -1791,10 +2085,23 @@ export function initGame(deps: GameDeps): () => void {
     // Physics in fixed half-frame substeps: the same motion
     // at 30, 60 or 120 Hz, no micro-stutter, and collisions
     // cannot tunnel through a platform on a slow frame.
-    var steps = Math.max(1, Math.ceil(dt / 0.5));
-    var sub = dt / steps;
-    for (var si = 0; si < steps; si++) update(sub);
-    draw();
+    // In Pause und nach dem Absturz bleibt das letzte Bild
+    // stehen (spart Akku) und wird nur nach einem Resize
+    // einmal neu gezeichnet; die Uhr läuft weiter, damit es
+    // beim Weiterspielen keinen Zeitsprung gibt.
+    if (state !== "paused" && state !== "over") {
+      var steps = Math.max(1, Math.ceil(dt / 0.5));
+      var sub = dt / steps;
+      for (var si = 0; si < steps; si++) {
+        update(sub);
+        if (state === "paused" || state === "over") break;
+      }
+      draw();
+      needsRedraw = false;
+    } else if (needsRedraw) {
+      draw();
+      needsRedraw = false;
+    }
     rafId = requestAnimationFrame(frame);
   }
   rafId = requestAnimationFrame(frame);
