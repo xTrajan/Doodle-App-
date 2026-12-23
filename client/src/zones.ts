@@ -95,6 +95,8 @@ export function makeBackground(rand: (a: number, b: number) => number): { bgStar
 
 export function createZoneRenderer(): { drawBackground: (env: ZoneEnv) => void } {
   var ctx, W, H, ascent, time, bgStars, clouds;
+  var skyCanvas = null, skyKey = "";
+  var starBuckets = Array.from({length:12}, function(){ return []; });
 
   /* ---------- Hintergrund-Zonen: Kulissen ----------
      Jede Zone zeichnet ihre eigene Silhouetten-Kulisse mit
@@ -503,6 +505,16 @@ export function createZoneRenderer(): { drawBackground: (env: ZoneEnv) => void }
       for (var c2 = 0; c2 < 3; c2++) cloudRgb[c2] += ZONES[zi].cloud[c2] * w[zi];
     }
     function rgb(col){ return "rgb(" + Math.round(col[0]) + "," + Math.round(col[1]) + "," + Math.round(col[2]) + ")"; }
+    // The sky and moon only change with the zone blend or canvas size.
+    var target = ctx, scale = target.canvas.width / W;
+    var skyW = target.canvas.width, skyH = target.canvas.height;
+    var key = skyW + ":" + skyH + ":" + w.map(function(v){ return Math.round(v * 128); }).join(",");
+    if (!skyCanvas || key !== skyKey) {
+      if (!skyCanvas) skyCanvas = document.createElement("canvas");
+      if (skyCanvas.width !== skyW) skyCanvas.width = skyW;
+      if (skyCanvas.height !== skyH) skyCanvas.height = skyH;
+      ctx = skyCanvas.getContext("2d");
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
     var grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, rgb(stops[0]));
     grad.addColorStop(0.55, rgb(stops[1]));
@@ -525,15 +537,35 @@ export function createZoneRenderer(): { drawBackground: (env: ZoneEnv) => void }
     ctx.beginPath(); ctx.arc(mx + 9, my + 8, 4, 0, 6.283); ctx.fill();
     ctx.beginPath(); ctx.arc(mx + 4, my - 13, 3.2, 0, 6.283); ctx.fill();
 
+      ctx = target;
+      skyKey = key;
+    }
+    ctx.drawImage(skyCanvas, 0, 0, W, H);
+
     // Sterne mit Parallax, Sichtbarkeit je Zone
     if (starA > 0.02) {
+      for (var bucket of starBuckets) bucket.length = 0;
       for (var i = 0; i < bgStars.length; i++) {
         var s = bgStars[i];
         var y = ((s.y * H + ascent * s.depth) % H + H) % H;
         var tw = 0.55 + 0.45 * Math.sin(time * 0.05 + s.tw);
-        ctx.fillStyle = "rgba(220,233,255," + (0.85 * tw * starA).toFixed(3) + ")";
-        ctx.beginPath(); ctx.arc(s.x * W, y, s.r, 0, 6.283); ctx.fill();
+        var level = Math.min(11, Math.floor(tw * 12));
+        starBuckets[level].push(s.x * W, y, s.r);
       }
+      ctx.save();
+      ctx.fillStyle = "rgb(220,233,255)";
+      for (var level = 0; level < 12; level++) {
+        var points = starBuckets[level];
+        if (!points.length) continue;
+        ctx.globalAlpha = 0.85 * starA * (level + 0.5) / 12;
+        ctx.beginPath();
+        for (var j = 0; j < points.length; j += 3) {
+          ctx.moveTo(points[j] + points[j+2], points[j+1]);
+          ctx.arc(points[j], points[j+1], points[j+2], 0, 6.283);
+        }
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Zonen-Kulissen, beim Übergang ineinander geblendet
