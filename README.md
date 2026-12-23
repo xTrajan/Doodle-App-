@@ -1,8 +1,8 @@
 # Doodle App – The Chronicles of the Ape
 
-Ein Hüpfspiel im Doodle-Jump-Stil mit Dragon-Ball-Elementen. Du springst mit einem Affen-Kämpfer immer höher von Plattform zu Plattform, verwandelst dich alle 200 Punkte – von Kaioken bis zum Ultra Instinkt – und reist dabei durch sechs Dragon-Ball-Orte, von West City bis zur Arena des Turniers der Kraft.
+Ein Hüpfspiel im Doodle-Jump-Stil mit Dragon-Ball-Elementen. Du springst mit einem Affen-Kämpfer immer höher von Plattform zu Plattform, verwandelst dich alle 200 Punkte – von Kaioken bis zum Ultra Instinkt –, reist dabei durch sechs Dragon-Ball-Orte, von West City bis zur Arena des Turniers der Kraft, und stellst dich alle 500 Punkte einem Bosskampf.
 
-Stand: 23.12.2026
+Stand: 24.12.2026
 
 ## Das Spiel
 
@@ -21,7 +21,7 @@ Je höher du kommst, desto mehr verändert sich die Welt. Die Zonen blenden sanf
 
 ### Verwandlungen
 
-Alle 200 Punkte verwandelt sich der Kämpfer, jede Form mit eigener Aura-Farbe, Skin und Effekten; die Stärke steigt dabei nur leicht. Die Legende dazu lässt sich auf dem Startbildschirm unter „Verwandlungen“ aufklappen.
+Alle 200 Punkte verwandelt sich der Kämpfer, jede Form mit eigener Aura-Farbe, Skin und Effekten; die Stärke steigt dabei nur leicht. Die Legende dazu lässt sich auf dem Startbildschirm unter „Verwandlungen“ aufklappen. Im Spiel zeigt die kompakte Anzeige oben links („Nächste Form: …“ mit Fortschrittsbalken in der Aura-Farbe der nächsten Form), wie nah die nächste Verwandlung ist.
 
 | Punkte | Form |
 |---|---|
@@ -35,6 +35,10 @@ Alle 200 Punkte verwandelt sich der Kämpfer, jede Form mit eigener Aura-Farbe, 
 | 1.600 | Blue Kaioken |
 | 1.800 | Ultra Instinkt |
 
+### Bosskämpfe
+
+Alle 500 Punkte erscheint mit großem „BOSS!“-Banner ein Boss oben im Bild – abwechselnd **Freezer, Cell und Majin Buu**, jeder mit eigener Zeichnung und Farbe. Er schwebt seitlich hin und her und schießt nach einer sichtbaren Auflade-Animation Energie-Kugeln nach unten, denen du ausweichen musst. Besiegt wird er mit mehreren Ki-Kugel-Treffern; ein Lebensbalken mit Namen über dem Boss zeigt, wie viel noch fehlt. Der Sieg bringt Bonus-Punkte und eine große Explosion, und jeder nächste Boss hält mehr aus. Die Plattformen laufen während des Kampfs unverändert weiter und bleiben immer erreichbar.
+
 ### Items und Gegner
 
 - **Fliegende Wolke** und **Drache** katapultieren dich nach oben, **Drachenkugeln** bringen Punkte.
@@ -43,7 +47,7 @@ Alle 200 Punkte verwandelt sich der Kämpfer, jede Form mit eigener Aura-Farbe, 
 
 ### Sounds und Musik
 
-Dragon-Ball-artige Effekte (Ki-Aufladen, Energie-Schüsse, Verwandlungs-Schrei, Drachen-Grollen u. a.) und eine leise Anime-Opening-Melodie im Menü – alles synthetisch per Web Audio erzeugt, keine Audiodateien. Mit dem Ton-Knopf oben rechts lässt sich alles stummschalten.
+Dragon-Ball-artige Effekte (Ki-Aufladen, Energie-Schüsse, Verwandlungs-Schrei, Drachen-Grollen, Boss-Warnung und Boss-Explosion u. a.) und eine leise Anime-Opening-Melodie im Menü – alles synthetisch per Web Audio erzeugt, keine Audiodateien. Mit dem Ton-Knopf oben rechts lässt sich alles stummschalten.
 
 ## Steuerung
 
@@ -59,7 +63,7 @@ Die Tabellen liegen zentral in der Datenbank der App (Server), nicht auf dem Han
 
 ## Technik
 
-- **Client** (`client/`): React + TypeScript. Spiel-Logik in `client/src/game.ts`, Hintergrund-Zonen (West City bis Arena des Turniers der Kraft) in `client/src/zones.ts`, übrige Canvas-Zeichenlogik (Plattformen, Figuren, Effekte) in `client/src/draw.ts`, Oberfläche in `client/src/App.tsx`, Styles in `client/src/theme.css`, typisierter RPC-Client in `client/src/api.ts`. Jede Datei bleibt deutlich unter 100 KB.
+- **Client** (`client/`): React + TypeScript. Spiel-Logik (inklusive Bosskämpfen) in `client/src/game.ts`, Hintergrund-Zonen (West City bis Arena des Turniers der Kraft) in `client/src/zones.ts`, übrige Canvas-Zeichenlogik (Plattformen, Figuren, Bosse, Effekte) in `client/src/draw.ts`, kleine Hilfsfunktionen für die Spiel-Schleife in `client/src/frame-utils.ts`, Oberfläche in `client/src/App.tsx`, Styles in `client/src/theme.css`, typisierter RPC-Client in `client/src/api.ts`. Jede Datei bleibt deutlich unter 100 KB.
 - **Server** (`server/`): TypeScript-Actions für die Highscores (`getHighscores`, `submitScore`) in `server/src/actions.ts`, Datenbankschema in `server/src/schema.ts`.
 - **Datenbank:** SQLite über Drizzle, Migrationen in `drizzle/`. Die Datenbank selbst (mit den Punkteständen) ist nicht Teil dieses Repositorys.
 - Läuft als Muse-Space (siehe `space.json`); `package.json` enthält die Build-Skripte (Bun).

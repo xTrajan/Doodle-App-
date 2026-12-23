@@ -27,6 +27,10 @@ export function App() {
             <div className="score-value" id="score">0</div>
             <div className="score-sub" id="bestLine">Rekord: 0</div>
             <div className="score-zone" id="zoneLine">Stufe 1 &middot; West City</div>
+            <div className="form-progress">
+              <span id="nextFormLabel">N&auml;chste Form: Kaioken</span>
+              <progress id="formProgress" max={200} value={0} aria-label="Fortschritt zur n&auml;chsten Form" />
+            </div>
           </div>
           <div className="hud-buttons">
             <button className="icon-btn" id="soundBtn" type="button" aria-label="Ton an oder aus">
@@ -49,6 +53,10 @@ export function App() {
         <div className="ssj-banner" id="ssjBanner" role="status">
           <div className="ssj-title" id="ssjTitle">KAIOKEN!</div>
           <div className="ssj-sub" id="ssjSub">Rote Aura &middot; Stufe 1 von 9</div>
+        </div>
+        <div className="boss-banner" id="bossBanner" role="status">
+          <div className="boss-title" id="bossTitle">BOSS!</div>
+          <div className="boss-sub" id="bossSub">Freezer stellt sich dir in den Weg!</div>
         </div>
         <div className="hint hide" id="hint">Ziehen = steuern &middot; Ki-Knopf = schie&szlig;en</div>
 
@@ -84,7 +92,7 @@ export function App() {
             </svg>
           </div>
           <h1>The Chronicles<br />of the <span className="gold">Ape</span></h1>
-          <p className="tagline">Springe mit dem Affen-K&auml;mpfer immer h&ouml;her hinauf &ndash; alle 200 Punkte verwandelt er sich, von Kaioken bis Ultra Instinkt! Die Reise f&uuml;hrt von West City &uuml;ber Korins Turm und die Schlangenstra&szlig;e bis zur Arena des Turniers der Kraft.</p>
+          <p className="tagline">Springe mit dem Affen-K&auml;mpfer immer h&ouml;her hinauf &ndash; alle 200 Punkte verwandelt er sich, von Kaioken bis Ultra Instinkt! Die Reise f&uuml;hrt von West City &uuml;ber Korins Turm und die Schlangenstra&szlig;e bis zur Arena des Turniers der Kraft. Alle 500 Punkte stellt sich dir ein Boss in den Weg &ndash; Freezer, Cell und Majin Buu wollen mit Ki-Kugeln besiegt werden!</p>
 
           <div className="user-select">
             <div className="user-select-label" id="userSelectLabel">Wer spielt?</div>
