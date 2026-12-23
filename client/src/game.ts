@@ -900,6 +900,87 @@ export function initGame(deps: GameDeps): () => void {
   var anchor = null;        // last guaranteed (solid) platform of the chain
   var rowsSinceFlight = 99; // cooldown counter for cloud/dragon items
   var ascent, maxAscent, bonus, starCount;
+  var boss = null, bossOrbs = [], nextBossAt = 250;
+  var combo = 0, comboTime = 0;
+  var comboEl = document.createElement("div");
+  comboEl.className = "combo-indicator";
+  comboEl.setAttribute("role", "status");
+  scoreBoxEl.appendChild(comboEl);
+  function resetCombo(){
+    combo = 0; comboTime = 0;
+    comboEl.classList.remove("show");
+  }
+  function awardCombo(base, label){
+    combo++;
+    comboTime = 180;
+    var multiplier = combo >= 6 ? 3 : combo >= 4 ? 2 : combo >= 2 ? 1.5 : 1;
+    var reward = Math.round(base * multiplier);
+    bonus += reward;
+    comboEl.textContent = "Combo " + combo + " · ×" + multiplier;
+    comboEl.classList.toggle("show", combo >= 2);
+    toast("+" + reward + " " + label + (combo >= 2 ? " · Combo ×" + multiplier : ""));
+  }
+  function updateBoss(dt){
+    if (!boss && Math.floor(maxAscent / 10) >= nextBossAt) {
+      var hp = 6 + Math.min(4, Math.floor(nextBossAt / 600));
+      boss = { x:W / 2, y:H * .26, hp:hp, maxHp:hp, age:0, attack:85 };
+      nextBossAt += 450;
+      toast("Boss erscheint! Triff seinen Kern.");
+    }
+    if (boss) {
+      boss.age += dt;
+      boss.x = W / 2 + Math.sin(boss.age * .022) * Math.max(0, W / 2 - 60);
+      boss.y = H * .26 + Math.sin(boss.age * .035) * 9;
+      boss.attack -= dt;
+      if (boss.attack <= 0) {
+        boss.attack = 95;
+        bossOrbs.push({x:boss.x, y:boss.y + 24, vx:clamp((player.x - boss.x) * .006, -1.4, 1.4), vy:3.2});
+      }
+      if (boss.age > 1080) {
+        boss = null;
+        toast("Der Boss zieht sich zurück.");
+      }
+    }
+    for (var i = bossOrbs.length - 1; i >= 0; i--) {
+      var orb = bossOrbs[i];
+      orb.x += orb.vx * dt; orb.y += orb.vy * dt;
+      var dx = player.x - orb.x, dy = player.y - orb.y;
+      if (dx * dx + dy * dy < (player.r + 10) * (player.r + 10)) {
+        if (!player.flight) {
+          resetCombo();
+          player.vy = Math.max(player.vy, 2);
+          toast("Combo verloren!");
+        }
+        burst(orb.x, orb.y, "#ff6d9d", 12, 3);
+        bossOrbs.splice(i, 1);
+      } else if (orb.y > H + 40 || orb.x < -40 || orb.x > W + 40) {
+        bossOrbs.splice(i, 1);
+      }
+    }
+  }
+  function drawBoss(){
+    ctx.save();
+    for (var i = 0; i < bossOrbs.length; i++) {
+      var o = bossOrbs[i];
+      ctx.shadowColor = "#ff508d"; ctx.shadowBlur = 14;
+      ctx.fillStyle = "#ff508d"; ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffe4ee"; ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    if (boss) {
+      ctx.translate(boss.x, boss.y);
+      ctx.shadowColor = "#fa5f92"; ctx.shadowBlur = 18;
+      ctx.fillStyle = "#39244e"; ctx.strokeStyle = "#ff8ab2"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-31,-12); ctx.lineTo(-18,-28); ctx.lineTo(18,-28);
+      ctx.lineTo(31,-12); ctx.lineTo(24,16); ctx.lineTo(0,27); ctx.lineTo(-24,16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd1e1"; ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("BOSS · " + boss.hp + "/" + boss.maxHp, 0, -38);
+      ctx.fillStyle = "#381d39"; ctx.fillRect(-34, -34, 68, 5);
+      ctx.fillStyle = "#ff679f"; ctx.fillRect(-34, -34, 68 * boss.hp / boss.maxHp, 5);
+    }
+    ctx.restore();
+  }
   var lastMilestone, time = 0, shake = 0;
   var shootCooldown = 0;    // frames until the next ki blast may fire
   var keys = { left:false, right:false };
@@ -1037,6 +1118,7 @@ export function initGame(deps: GameDeps): () => void {
     shootCooldown = 0;
     clearInput();
     ascent = 0; maxAscent = 0; bonus = 0; starCount = 0;
+    boss = null; bossOrbs = []; nextBossAt = 250; resetCombo();
     scoreSaved = false;
     lastMilestone = 0; shake = 0; rowsSinceFlight = 8;
     stage = 0; transformFx = 0; // back to the normal form
@@ -1531,6 +1613,11 @@ export function initGame(deps: GameDeps): () => void {
       return;
     }
     if (state !== "playing") return;
+    if (comboTime > 0) {
+      comboTime = Math.max(0, comboTime - dt);
+      if (comboTime === 0) resetCombo();
+    }
+    updateBoss(dt);
 
     if (shootCooldown > 0) shootCooldown = Math.max(0, shootCooldown - dt);
     if (player.shootAnim > 0) player.shootAnim = Math.max(0, player.shootAnim - dt);
@@ -1640,10 +1727,9 @@ export function initGame(deps: GameDeps): () => void {
       if (ddx * ddx + ddy * ddy < (player.r + st.r) * (player.r + st.r)) {
         st.taken = true;
         starCount++;
-        bonus += 25;
+        awardCombo(25, "Drachenkugel");
         sfx.star();
         burst(st.x, st.y, "#ffb03a", 16, 3);
-        toast("+25 Drachenkugel");
         updateHud();
       }
     }
@@ -1689,6 +1775,22 @@ export function initGame(deps: GameDeps): () => void {
       }
       if (shot.y < -50) { shots.splice(sh, 1); continue; }
       var burstShot = false;
+      if (boss) {
+        var bx = shot.x - boss.x, by = shot.y - boss.y;
+        if (bx * bx + by * by < (shot.r + 18) * (shot.r + 18)) {
+          boss.hp--;
+          awardCombo(10, "Boss-Treffer");
+          burst(boss.x, boss.y, "#ff8ab2", 12, 3);
+          if (boss.hp <= 0) {
+            awardCombo(200, "Boss besiegt!");
+            burst(boss.x, boss.y, "#ffd678", 30, 5);
+            boss = null; bossOrbs = [];
+          }
+          shots.splice(sh, 1);
+          updateHud();
+          continue;
+        }
+      }
       for (var se = 0; se < enemies.length; se++) {
         var target = enemies[se];
         if (target.dead) continue;
@@ -1696,12 +1798,11 @@ export function initGame(deps: GameDeps): () => void {
         var sr = shot.r + target.r - 2;
         if (sx * sx + sy * sy < sr * sr) {
           target.dead = true; target.squash = 1;
-          bonus += 50;
+          awardCombo(50, "Ki-Treffer");
           shake = Math.max(shake, 2.5);
           sfx.kiHit();
           burst(target.x, target.y, "#b48ce8", 18, 3.6);
           burst(target.x, target.y, FORMS[shot.form].color, 12, 2.8);
-          toast("+50 Ki-Treffer!");
           updateHud();
           if (!shot.pierce) { burstShot = true; break; }
           // piercing orb keeps flying through
@@ -1721,10 +1822,9 @@ export function initGame(deps: GameDeps): () => void {
         if (player.flight) {
           if (player.flight.type === "dragon") {
             foe.dead = true; foe.squash = 1;
-            bonus += 50;
+            awardCombo(50, "Drachen-Power");
             sfx.stomp();
             burst(foe.x, foe.y, "#b48ce8", 18, 3.6);
-            toast("+50 Drachen-Power!");
             updateHud();
           }
           continue; // cloud drifts safely past
@@ -1733,11 +1833,10 @@ export function initGame(deps: GameDeps): () => void {
           // stomped from above
           foe.dead = true; foe.squash = 1;
           player.vy = -(jumpV() + 1.1);
-          bonus += 50;
+          awardCombo(50, "Stachel-Kugel platt");
           shake = 4;
           sfx.stomp();
           burst(foe.x, foe.y, "#b48ce8", 18, 3.6);
-          toast("+50 Stachel-Kugel platt!");
           updateHud();
         } else {
           burst(player.x, player.y, "#ffb03a", 26, 4);
@@ -1762,6 +1861,7 @@ export function initGame(deps: GameDeps): () => void {
       for (i2 = 0; i2 < enemies.length; i2++) enemies[i2].y += shift;
       for (i2 = 0; i2 < particles.length; i2++) particles[i2].y += shift;
       for (i2 = 0; i2 < shots.length; i2++) shots[i2].y += shift;
+      for (i2 = 0; i2 < bossOrbs.length; i2++) bossOrbs[i2].y += shift;
       updateHud();
       var mile = Math.floor(score() / 500);
       if (mile > lastMilestone && mile > 0) {
@@ -1817,6 +1917,7 @@ export function initGame(deps: GameDeps): () => void {
         });
       }
     });
+    if (state !== "menu") drawBoss();
   }
 
   /* ---------------- Loop ---------------- */
