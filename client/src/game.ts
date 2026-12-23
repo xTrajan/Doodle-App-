@@ -910,6 +910,8 @@ export function initGame(deps: GameDeps): () => void {
      second finger, mouse button, space bar) — shooting never
      touches the steering state. */
   var pointer = { active:false, x:0 }; // steering target (finger x, no lead)
+  var mouseDragId = null;
+  var lastMouseX = 0;
   var steeringId = null;               // pointerId of the steering finger
   var fireIds = {};                    // pointerId/"space" -> true while held
 
@@ -1358,6 +1360,7 @@ export function initGame(deps: GameDeps): () => void {
     updateFireBtn();
   }
   function clearInput(){
+    mouseDragId = null;
     steeringId = null;
     pointer.active = false;
     fireIds = {};
@@ -1374,9 +1377,14 @@ export function initGame(deps: GameDeps): () => void {
     gameRect = null; // fresh position when a gesture begins
     var pos = pointerPos(e);
     if (e.pointerType === "mouse") {
-      pointer.active = true;
-      resetPointer(pos);
-      if (e.button === 0) { capture(gameEl, e); pressFire(e.pointerId); }
+      if (e.button === 0) {
+        mouseDragId = e.pointerId;
+        lastMouseX = e.clientX;
+        pointer.x = player.x;
+        pointer.active = true;
+        capture(gameEl, e);
+        pressFire(e.pointerId);
+      }
       return;
     }
     if (steeringId === null) {
@@ -1395,11 +1403,13 @@ export function initGame(deps: GameDeps): () => void {
   listen(gameEl, "pointermove", function(e){
     if (state !== "playing") return;
     if (e.pointerType === "mouse") {
-      // Über Knöpfen (Ki/Pause/Ton) Steuerziel einfrieren, damit
-      // z. B. der Weg zum Ki-Knopf die Figur nicht nach rechts zieht.
-      if (e.target && e.target.closest && e.target.closest("button")) return;
-      pointer.active = true; // Hover-Steuerung wie früher
-      trackPointer(latestPos(e));
+      // Only a held mouse button steers. Relative movement avoids jumps
+      // when clicking and leaves keyboard steering free between drags.
+      if (e.pointerId !== mouseDragId) return;
+      var events = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+      var last = events && events.length ? events[events.length - 1] : e;
+      pointer.x = clamp(pointer.x + last.clientX - lastMouseX, player.r, W - player.r);
+      lastMouseX = last.clientX;
       return;
     }
     if (e.pointerId === steeringId) trackPointer(latestPos(e));
@@ -1411,25 +1421,20 @@ export function initGame(deps: GameDeps): () => void {
       pointer.active = false; // Figur gleitet sanft aus (update)
     }
     releaseFire(e.pointerId);
-    if (e.pointerType === "mouse") {
-      // Klick außerhalb losgelassen: Hover-Steuerung nicht
-      // mit veralteter Position weiterlaufen lassen.
-      var r = getGameRect();
-      if (e.clientX < r.left || e.clientX > r.right ||
-          e.clientY < r.top || e.clientY > r.bottom) {
-        pointer.active = false;
-      }
+    if (e.pointerId === mouseDragId) {
+      mouseDragId = null;
+      pointer.active = false;
     }
   }
   listen(gameEl, "pointerup", endPointer);
   listen(gameEl, "pointercancel", endPointer);
   listen(gameEl, "lostpointercapture", endPointer);
   listen(gameEl, "pointerleave", function(e){
-    if (e.pointerType === "mouse" && e.buttons === 0) pointer.active = false;
+    if (e.pointerType === "mouse" && mouseDragId === null) pointer.active = false;
   });
   listen(gameEl, "contextmenu", function(e){ e.preventDefault(); });
 
-  /* Ki-Knopf unten rechts: eigener Pointer, komplett getrennt
+  /* Ki-Knopf unten links: eigener Pointer, komplett getrennt
      vom Steuerfinger. Drücken schießt sofort, Halten gibt
      Dauerfeuer, Loslassen/Abbrechen stoppt sauber. */
   if (fireBtnEl) {
