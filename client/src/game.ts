@@ -39,6 +39,9 @@ export function initGame(deps: GameDeps): () => void {
   var scoreBoxEl = document.getElementById("scoreBox");
   var scoreLabelEl = document.getElementById("scoreLabel");
   var bestLineEl = document.getElementById("bestLine");
+  var formProgressEl = document.getElementById("formProgress");
+  var nextFormLabelEl = document.getElementById("nextFormLabel");
+
   var toastEl = document.getElementById("toast");
   var ssjBannerEl = document.getElementById("ssjBanner");
   var ssjTitleEl = document.getElementById("ssjTitle");
@@ -207,6 +210,7 @@ export function initGame(deps: GameDeps): () => void {
   refreshScores();
 
   var W = 400, H = 700, DPR = 1;
+  var qualityCap = 2;
   var gameRect = null;
   var needsRedraw = true;
   function getGameRect(){
@@ -217,13 +221,14 @@ export function initGame(deps: GameDeps): () => void {
   function resize(){
     gameRect = gameEl.getBoundingClientRect();
     W = Math.max(300, gameRect.width); H = Math.max(420, gameRect.height);
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(qualityCap, window.devicePixelRatio || 1);
     var width = Math.round(W * DPR), height = Math.round(H * DPR);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       needsRedraw = true;
+      scheduleFrame();
     }
   }
   listen(window, "resize", resize);
@@ -262,10 +267,17 @@ export function initGame(deps: GameDeps): () => void {
       var verb = audio.createConvolver();
       var vLen = Math.floor(audio.sampleRate * 1.9);
       var vBuf = audio.createBuffer(2, vLen, audio.sampleRate);
+      // Interpolate the decay envelope in blocks to avoid a power
+      // calculation for every audio sample on the first input.
+      var block = 128, envelope = new Float32Array(Math.ceil(vLen / block) + 1);
+      for (var ei = 0; ei < envelope.length; ei++) {
+        envelope[ei] = Math.pow(Math.max(0, 1 - ei * block / vLen), 2.6);
+      }
       for (var ch = 0; ch < 2; ch++) {
         var vd = vBuf.getChannelData(ch);
         for (var vi = 0; vi < vLen; vi++) {
-          vd[vi] = (Math.random() * 2 - 1) * Math.pow(1 - vi / vLen, 2.6);
+          var bi = Math.floor(vi / block), frac = (vi % block) / block;
+          vd[vi] = (Math.random() * 2 - 1) * (envelope[bi] + (envelope[bi + 1] - envelope[bi]) * frac);
         }
       }
       verb.buffer = vBuf;
@@ -626,17 +638,7 @@ export function initGame(deps: GameDeps): () => void {
     }
   };
 
-  /* ---------------- Menue-Musik ----------------
-     Eigene Anime-Opening-Melodie in der Stimmung des
-     legendaeren Cha-La-Intros — beschwingt, treibend,
-     mit E-Gitarren-artigem Synth, Power-Chord-Chugs,
-     Blaeser-Stabs, pumpendem Bass und Rock-Drums —
-     aber eine eigene Komposition, nicht die kopierte
-     Original-Melodie. 8 Takte Loop bei 152 BPM, leise.
-     Laeuft im Startmenue, leiser in Pause und Game-Over,
-     blendet im Spiel aus. Startet erst nach der ersten
-     Beruehrung/Taste (Autoplay-Regeln) und respektiert
-     den Ton-Schalter ueber den Master-Regler. */
+  /* Menu and game audio. */
   var MUSIC_STEP = 60 / 152 / 2; // Achtel bei 152 BPM
   // Akkorde je Takt: [Bass-Grundton (Midi), Akkordtoene]
   var CHORDS = [
@@ -895,7 +897,10 @@ export function initGame(deps: GameDeps): () => void {
 
   /* ---------------- State ---------------- */
   var state = "menu"; // menu | playing | paused | over
-  function setState(s){ state = s; gameEl.dataset.state = s; updateMusicLevel(); }
+  function setState(s){
+    state = s; gameEl.dataset.state = s; updateMusicLevel();
+    lastTs = null; needsRedraw = true; scheduleFrame();
+  }
   var player, platforms, stars, items, enemies, particles, clouds, bgStars, shots;
   var anchor = null;        // last guaranteed (solid) platform of the chain
   var rowsSinceFlight = 99; // cooldown counter for cloud/dragon items
@@ -1204,22 +1209,29 @@ export function initGame(deps: GameDeps): () => void {
       line("M -7 -34 L -3 -33 M 7 -34 L 3 -33",p.dark,1.2);
     }
   }
+  var bossOrbSprite = null;
   function drawBoss(){
     ctx.save();
+    if (bossOrbs.length && !bossOrbSprite) {
+      bossOrbSprite = document.createElement("canvas");
+      bossOrbSprite.width = bossOrbSprite.height = 80;
+      var oc = bossOrbSprite.getContext("2d");
+      oc.scale(2, 2);
+      var glow = oc.createRadialGradient(20, 20, 4, 20, 20, 20);
+      glow.addColorStop(0, "#ffe4ee"); glow.addColorStop(.38, "#ff508d");
+      glow.addColorStop(1, "rgba(255,80,141,0)");
+      oc.fillStyle = glow; oc.fillRect(0, 0, 40, 40);
+    }
     for (var i = 0; i < bossOrbs.length; i++) {
       var o = bossOrbs[i];
-      ctx.shadowColor = "#ff508d"; ctx.shadowBlur = 14;
-      ctx.fillStyle = "#ff508d"; ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#ffe4ee"; ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(bossOrbSprite, o.x - 20, o.y - 20, 40, 40);
     }
     ctx.restore();
     if (!boss) return;
     var p = bossProfiles[boss.kind];
     ctx.save();
     ctx.translate(boss.x, boss.y);
-    ctx.shadowColor = p.trim; ctx.shadowBlur = 8;
     ovalBossGlow(p.trim);
-    ctx.shadowBlur = 0;
     drawBossFigure(p);
     ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center";
     ctx.strokeStyle = "#22182c"; ctx.lineWidth = 3;
@@ -1398,12 +1410,13 @@ export function initGame(deps: GameDeps): () => void {
   function updateHud(){
     var current = score();
     var best = Math.max(bestFor(activeUser), current);
+    if (current === lastHudScore && activeUser === lastHudUser && best === lastHudBest) return;
     if (current !== lastHudScore || activeUser !== lastHudUser || best !== lastHudBest) {
       scoreEl.textContent = fmt(current);
       bestLineEl.textContent = activeUser + " \u00b7 Rekord: " + fmt(best);
       var nextForm = Math.floor(current / FORM_STEP) + 1;
-      var progress = document.getElementById("formProgress");
-      var nextLabel = document.getElementById("nextFormLabel");
+      var progress = formProgressEl;
+      var nextLabel = nextFormLabelEl;
       if (progress && nextLabel) {
         var complete = nextForm >= FORMS.length;
         progress.value = complete ? FORM_STEP : current % FORM_STEP;
@@ -1430,7 +1443,7 @@ export function initGame(deps: GameDeps): () => void {
   }
 
   function burst(x, y, color, n, power){
-    for (var i = 0; i < n; i++) {
+    for (var i = 0; i < n && particles.length < 220; i++) {
       var a = Math.random() * Math.PI * 2, sp = rand(0.4, 1) * (power || 3);
       particles.push({ x:x, y:y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 1, life:1, decay:rand(0.02,0.045), r:rand(1.6,3.6), color:color });
     }
@@ -1490,6 +1503,7 @@ export function initGame(deps: GameDeps): () => void {
   }
 
   function trail(x, y, color, r, vy){
+    if (particles.length >= 220) return;
     particles.push({
       x: x + rand(-8, 8), y: y, vx: rand(-0.5, 0.5), vy: vy + rand(0, 1),
       life: 1, decay: rand(0.025, 0.05), r: r * rand(0.6, 1.15), color: color
@@ -1628,32 +1642,10 @@ export function initGame(deps: GameDeps): () => void {
   });
   listen(document, "visibilitychange", function(){
     if (document.hidden) pauseGame();
+    else { lastTs = null; if (state === "menu" || state === "playing" || needsRedraw) scheduleFrame(); }
   });
 
-  /* ---------------- Input ----------------
-     Steuern und Schießen sind komplett getrennte Eingaben, die
-     sich nie gegenseitig blockieren oder verzögern:
-
-     STEUERN hat immer Vorrang und fühlt sich an wie vor dem
-     Schießen: Der erste Finger steuert SOFORT ab dem Aufsetzen
-     (keine Wartezeit, keine Mindest-Ziehstrecke, kein
-     Tap-Erkennen). Die ruhige, gedämpfte Bewegung selbst steht
-     unverändert in update(). Die Maus steuert wie früher schon
-     beim Bewegen (Hover), Pfeiltasten/A/D wie gehabt.
-
-     SCHIESSEN läuft daneben her und fasst die Steuerung nie an:
-     Ki-Knopf unten rechts (Hauptmethode auf dem Handy), zweiter
-     Finger aufs Spielfeld, Mausklick oder Leertaste. Geschossen
-     wird sofort beim Drücken, nicht erst beim Loslassen;
-     Gedrückthalten gibt Dauerfeuer im Cooldown-Takt (update()).
-     Bewusst KEIN Tap-to-shoot mehr auf der Spielfläche: Ein
-     Tippen kann die Figur so nie seitlich verreißen oder die
-     Steuerung kurz blockieren.
-
-     Jeder Pointer wird über seine ID getrennt verfolgt und
-     gecaptured; pointerup/-cancel und lostpointercapture räumen
-     immer auf, egal in welchem Zustand — keine Eingabe bleibt
-     hängen oder geht verloren. */
+  /* Input: independent steering and firing pointers. */
   function pointerPos(e){
     var r = getGameRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -1844,11 +1836,13 @@ export function initGame(deps: GameDeps): () => void {
       if (!en.dead) en.x = clamp(en.baseX + Math.sin(time * 0.016 + en.phase) * 42, 26, W - 26);
       if (en.squash > 0) en.squash = Math.max(0, en.squash - 0.06 * dt);
     }
-    for (var k = particles.length - 1; k >= 0; k--) {
+    var particleWrite = 0;
+    for (var k = 0; k < particles.length; k++) {
       var pt = particles[k];
       pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 0.06 * dt; pt.life -= pt.decay * dt;
-      if (pt.life <= 0) particles.splice(k, 1);
+      if (pt.life > 0) particles[particleWrite++] = pt;
     }
+    particles.length = particleWrite;
     if (shake > 0) shake = Math.max(0, shake - 0.5 * dt);
 
     if (state === "menu") {
@@ -1879,15 +1873,7 @@ export function initGame(deps: GameDeps): () => void {
        verändert sie in keinem Frame. */
     if (anyFire()) shoot();
 
-    /* Horizontal movement — the calm, damped steering Marcel
-       liked before the "perfection" round (restored after he
-       found the snappier version worse): the figure follows
-       the finger itself, with no aim lead and no shortcut
-       through the screen edge. Full speed needs ~85 px of
-       finger offset (gain 0.08 past a 9 px dead zone), and
-       the follow blend is soft, so small movements stay
-       small and nothing jerks. All factors are frame-rate
-       independent (powers of dt). */
+    /* Frame-rate independent horizontal steering. */
     if (keys.left || keys.right) {
       var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       if (dir === 0) {
@@ -2017,7 +2003,7 @@ export function initGame(deps: GameDeps): () => void {
     for (var sh = shots.length - 1; sh >= 0; sh--) {
       var shot = shots[sh];
       shot.y += shot.vy * dt;
-      if (Math.random() < 0.85 * dt) {
+      if (particles.length < 220 && Math.random() < 0.85 * dt) {
         particles.push({
           x: shot.x + rand(-3, 3), y: shot.y + shot.r * 0.9,
           vx: rand(-0.3, 0.3), vy: rand(1.2, 2.4),
@@ -2173,15 +2159,29 @@ export function initGame(deps: GameDeps): () => void {
   }
 
   /* ---------------- Loop ---------------- */
-  var lastTs = null;
+  var lastTs = null, frameAverage = 16.7, slowFrames = 0, fastFrames = 0;
+  function scheduleFrame(){
+    if (!rafId) rafId = requestAnimationFrame(frame);
+  }
   function frame(ts){
-    if (lastTs === null) lastTs = ts;
-    var dt = clamp((ts - lastTs) / 16.667, 0, 2.4);
+    rafId = 0;
+    var elapsed = lastTs === null ? 0 : Math.max(0, ts - lastTs);
     lastTs = ts;
-    // Physics in fixed half-frame substeps: the same motion
-    // at 30, 60 or 120 Hz, no micro-stutter, and collisions
-    // cannot tunnel through a platform on a slow frame.
-    // Paused and finished games keep their last frame until resized.
+    if (state === "playing" && elapsed > 0 && elapsed < 250) {
+      frameAverage = frameAverage * .94 + elapsed * .06;
+      slowFrames = frameAverage > 22 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+      fastFrames = frameAverage < 17.5 ? fastFrames + 1 : 0;
+      // Lower pixel density only after sustained missed frames, and
+      // restore it slowly when the device has headroom again.
+      if (slowFrames >= 45 && DPR > 1.01) {
+        qualityCap = DPR > 1.5 ? 1.5 : DPR > 1.25 ? 1.25 : 1;
+        slowFrames = fastFrames = 0; frameAverage = 16.7; resize();
+      } else if (fastFrames >= 360 && qualityCap < 2) {
+        qualityCap = qualityCap < 1.25 ? 1.25 : qualityCap < 1.5 ? 1.5 : 2;
+        slowFrames = fastFrames = 0; frameAverage = 16.7; resize();
+      }
+    }
+    var dt = clamp(elapsed / 16.667, 0, 2.4);
     if (state !== "paused" && state !== "over") {
       var steps = Math.max(1, Math.ceil(dt / 0.5));
       var sub = dt / steps;
@@ -2195,9 +2195,9 @@ export function initGame(deps: GameDeps): () => void {
       draw();
       needsRedraw = false;
     }
-    rafId = requestAnimationFrame(frame);
+    if (state === "playing" || state === "menu") scheduleFrame();
   }
-  rafId = requestAnimationFrame(frame);
+  scheduleFrame();
 
   return () => {
     abort.abort();
