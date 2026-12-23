@@ -63,3 +63,7 @@ Die Tabellen liegen zentral in der Datenbank der App (Server), nicht auf dem Han
 - **Server** (`server/`): TypeScript-Actions für die Highscores (`getHighscores`, `submitScore`) in `server/src/actions.ts`, Datenbankschema in `server/src/schema.ts`.
 - **Datenbank:** SQLite über Drizzle, Migrationen in `drizzle/`. Die Datenbank selbst (mit den Punkteständen) ist nicht Teil dieses Repositorys.
 - Läuft als Muse-Space (siehe `space.json`); `package.json` enthält die Build-Skripte (Bun).
+
+## Codex: Leistung und Bedienung
+
+Der Spiel-Loop verwendet stabile Arrays für das Aufräumen, aktualisiert das HUD nur bei Änderungen und zeichnet pausierte Spiele nur nach einer Größenänderung neu. Die Steuerung verwendet zwischengespeicherte Bildschirmkoordinaten, die bei Scrollen und Größenänderungen verworfen werden. Das HUD zeigt den Fortschritt zur nächsten Verwandlung. Die Hilfsfunktion lässt sich mit `bun test client/tests/frame-utils.test.ts` testen.

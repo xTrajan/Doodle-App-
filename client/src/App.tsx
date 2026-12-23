@@ -27,6 +27,10 @@ export function App() {
             <div className="score-value" id="score">0</div>
             <div className="score-sub" id="bestLine">Rekord: 0</div>
             <div className="score-zone" id="zoneLine">Stufe 1 &middot; West City</div>
+            <div className="form-progress">
+              <span id="nextFormLabel">Nächste Form: Kaioken</span>
+              <progress id="formProgress" max={200} value={0} aria-label="Fortschritt zur nächsten Form" />
+            </div>
           </div>
           <div className="hud-buttons">
             <button className="icon-btn" id="soundBtn" type="button" aria-label="Ton an oder aus">

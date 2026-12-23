@@ -10,6 +10,7 @@
 
 import { ZONES, zoneIndexFor, makeBackground, createZoneRenderer } from "./zones";
 import { createRenderer } from "./draw";
+import { retainInPlace } from "./frame-utils";
 
 export interface ScoreEntry {
   id: number;
@@ -206,13 +207,24 @@ export function initGame(deps: GameDeps): () => void {
   refreshScores();
 
   var W = 400, H = 700, DPR = 1;
+  var gameRect = null;
+  var needsRedraw = true;
+  function getGameRect(){
+    if (!gameRect) gameRect = gameEl.getBoundingClientRect();
+    return gameRect;
+  }
+  window.addEventListener("scroll", function(){ gameRect = null; }, { capture: true, passive: true, signal: abort.signal });
   function resize(){
-    var r = gameEl.getBoundingClientRect();
-    W = Math.max(300, r.width); H = Math.max(420, r.height);
+    gameRect = gameEl.getBoundingClientRect();
+    W = Math.max(300, gameRect.width); H = Math.max(420, gameRect.height);
     DPR = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var width = Math.round(W * DPR), height = Math.round(H * DPR);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      needsRedraw = true;
+    }
   }
   listen(window, "resize", resize);
   resize();
@@ -1040,6 +1052,7 @@ export function initGame(deps: GameDeps): () => void {
     updateHud();
   }
 
+  var lastHudScore = null, lastHudUser = null, lastHudBest = null;
   var bg = makeBackground(rand); // Sterne und Wolken (zones.ts)
   bgStars = bg.bgStars;
   clouds = bg.clouds;
@@ -1047,9 +1060,22 @@ export function initGame(deps: GameDeps): () => void {
 
   function score(){ return Math.floor(maxAscent / 10) + bonus; }
   function updateHud(){
-    scoreEl.textContent = fmt(score());
-    bestLineEl.textContent = activeUser + " \u00b7 Rekord: " + fmt(Math.max(bestFor(activeUser), score()));
-    var zi = zoneIndexFor(score());
+    var current = score();
+    var best = Math.max(bestFor(activeUser), current);
+    if (current !== lastHudScore || activeUser !== lastHudUser || best !== lastHudBest) {
+      scoreEl.textContent = fmt(current);
+      bestLineEl.textContent = activeUser + " \u00b7 Rekord: " + fmt(best);
+      var nextForm = Math.floor(current / FORM_STEP) + 1;
+      var progress = document.getElementById("formProgress");
+      var nextLabel = document.getElementById("nextFormLabel");
+      if (progress && nextLabel) {
+        var complete = nextForm >= FORMS.length;
+        progress.value = complete ? FORM_STEP : current % FORM_STEP;
+        nextLabel.textContent = complete ? "Alle Formen erreicht" : "Nächste Form: " + FORMS[nextForm].name;
+      }
+      lastHudScore = current; lastHudUser = activeUser; lastHudBest = best;
+    }
+    var zi = zoneIndexFor(current);
     var label = "Stufe " + (zi + 1) + " \u00b7 " + ZONES[zi].name;
     if (label !== lastZoneLabel) {
       lastZoneLabel = label;
@@ -1293,7 +1319,7 @@ export function initGame(deps: GameDeps): () => void {
      immer auf, egal in welchem Zustand — keine Eingabe bleibt
      hängen oder geht verloren. */
   function pointerPos(e){
-    var r = gameEl.getBoundingClientRect();
+    var r = getGameRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   /* Jüngste Position aus den zusammengefassten Move-Events:
@@ -1345,6 +1371,7 @@ export function initGame(deps: GameDeps): () => void {
     if (state !== "playing") return;
     if (e.target && e.target.closest && e.target.closest("button")) return;
     e.preventDefault();
+    gameRect = null; // fresh position when a gesture begins
     var pos = pointerPos(e);
     if (e.pointerType === "mouse") {
       pointer.active = true;
@@ -1387,7 +1414,7 @@ export function initGame(deps: GameDeps): () => void {
     if (e.pointerType === "mouse") {
       // Klick außerhalb losgelassen: Hover-Steuerung nicht
       // mit veralteter Position weiterlaufen lassen.
-      var r = gameEl.getBoundingClientRect();
+      var r = getGameRect();
       if (e.clientX < r.left || e.clientX > r.right ||
           e.clientY < r.top || e.clientY > r.bottom) {
         pointer.active = false;
@@ -1454,6 +1481,11 @@ export function initGame(deps: GameDeps): () => void {
     clearInput();
     pauseGame();
   });
+
+  function keepPlatform(p){ return p.y < H + 90; }
+  function keepStar(s){ return !s.taken && s.y < H + 60; }
+  function keepItem(i){ return !i.taken && i.y < H + 70; }
+  function keepEnemy(e){ return e.y < H + 80 && !(e.dead && e.squash <= 0); }
 
   /* ---------------- Update ---------------- */
   function update(dt){
@@ -1739,10 +1771,10 @@ export function initGame(deps: GameDeps): () => void {
 
     /* extend the guaranteed chain at the top, clean up below */
     while (anchor.y > -90) spawnAbove();
-    platforms = platforms.filter(function(p){ return p.y < H + 90; });
-    stars = stars.filter(function(s2){ return !s2.taken && s2.y < H + 60; });
-    items = items.filter(function(i3){ return !i3.taken && i3.y < H + 70; });
-    enemies = enemies.filter(function(e3){ return e3.y < H + 80 && !(e3.dead && e3.squash <= 0); });
+    retainInPlace(platforms, keepPlatform);
+    retainInPlace(stars, keepStar);
+    retainInPlace(items, keepItem);
+    retainInPlace(enemies, keepEnemy);
 
     /* Verwandlungs-Leiter: alle 200 Punkte die naechste Form,
        Ultra Instinkt (Stufe 9) ist die letzte. */
@@ -1791,10 +1823,20 @@ export function initGame(deps: GameDeps): () => void {
     // Physics in fixed half-frame substeps: the same motion
     // at 30, 60 or 120 Hz, no micro-stutter, and collisions
     // cannot tunnel through a platform on a slow frame.
-    var steps = Math.max(1, Math.ceil(dt / 0.5));
-    var sub = dt / steps;
-    for (var si = 0; si < steps; si++) update(sub);
-    draw();
+    // Paused and finished games keep their last frame until resized.
+    if (state !== "paused" && state !== "over") {
+      var steps = Math.max(1, Math.ceil(dt / 0.5));
+      var sub = dt / steps;
+      for (var si = 0; si < steps; si++) {
+        update(sub);
+        if (state === "paused" || state === "over") break;
+      }
+      draw();
+      needsRedraw = false;
+    } else if (needsRedraw) {
+      draw();
+      needsRedraw = false;
+    }
     rafId = requestAnimationFrame(frame);
   }
   rafId = requestAnimationFrame(frame);
