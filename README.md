@@ -1,5 +1,8 @@
 # Doodle App – The Chronicles of the Ape
 
+
+🎮 **Hier spielen:** https://muse.ai/s/the-chronicles-of-the-ape-lc6xt9qjt69xf/HiChKYMGKX_GuTj5UDD0DGjXCxGIylyWJ3D_WDc4xvw
+
 Ein Hüpfspiel im Doodle-Jump-Stil mit Dragon-Ball-Elementen. Du springst mit einem Affen-Kämpfer immer höher von Plattform zu Plattform, verwandelst dich alle 200 Punkte – von Kaioken bis zum Ultra Instinkt –, reist dabei durch sechs Dragon-Ball-Orte, von West City bis zur Arena des Turniers der Kraft, und stellst dich alle 500 Punkte einem Bosskampf.
 
 Stand: 24.12.2026
